@@ -19,6 +19,18 @@ BM Speak transkriberer **norsk og engelsk** med én modell, **Whisper Large v3 T
 
 Fagord for utviklere ligger i [`desktop/src-tauri/glossary.txt`](desktop/src-tauri/glossary.txt): rundt 650 termer innen frontend, Java-backend og DevOps. Whisper får ordene fra Ordbok og termene øverst i filen som hint. Termer med særegen skrivemåte rettes også etter transkribering, så «type script», «nodejs» og «at get mapping» blir «TypeScript», «Node.js» og «@GetMapping». Rediger filen og bygg på nytt for å endre den. Fyllord («øh», «um») fjernes alltid, og et punktum på slutten droppes når du dikterer bare et ord, en lenke eller en e-postadresse.
 
+## herdr
+
+Kjører du kodeagenter som Claude Code i [herdr](https://herdr.dev), skriver BM Speak teksten rett i panen som har fokus i herdr. Det krever ikke tilgjengelighet, og utklippstavlen blir ikke rørt. Det skjer når:
+
+- **Send til herdr** er på under Innstillinger (det er det fra start),
+- en terminal (Ghostty, Terminal, iTerm2, kitty, WezTerm, Alacritty, Warp …) er appen du står i, og
+- herdr kjører.
+
+Teksten sendes uten Enter, og linjeskift blir mellomrom, så du kan lese over før du sender. Svarer ikke herdr, limes teksten inn eller kopieres som ellers. BM Speak bruker herdrs lokale socket, `~/.config/herdr/herdr.sock`. For navngitte herdr-sesjoner skriver herdr-pluginen `local.bm-speak` socketen til `~/.local/state/bm-speak/herdr.json` når herdr starter.
+
+Har du flere terminalvinduer, sendes teksten til herdrs fokuserte pane også når et vindu uten herdr er fremst. Slå av **Send til herdr** hvis det er i veien.
+
 ## Tilganger
 
 BM Speak krever ingen endringer i personverninnstillinger, administratortilgang eller unntak i MDM:
@@ -82,8 +94,8 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings &
 ## Oppbygning
 
 - `desktop/src/`: grensesnittet (React). Farger, typografi og andre designverdier ligger i `src/styles/globals.css`.
-- `desktop/src-tauri/src/`: kjernen (Rust): lyd, transkribering, diktering, innliming og historikk.
-- `desktop/src-tauri/src/platform/`: det som er spesifikt for macOS: hurtigtaster, tilganger og innlimingssnarveien.
+- `desktop/src-tauri/src/`: kjernen (Rust): lyd, transkribering, diktering, innliming, herdr og historikk.
+- `desktop/src-tauri/src/platform/`: det som er spesifikt for macOS: hurtigtaster, tilganger, innlimingssnarveien og hvilken app som er fremst.
 
 ## Lisens
 
