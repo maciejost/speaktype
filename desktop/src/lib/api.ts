@@ -21,7 +21,6 @@ export interface Settings {
   recordingMode: RecordingMode;
   language: string;
   inputDevice: string;
-  restoreClipboard: boolean;
   /** Type into herdr's focused pane when a terminal is in front. */
   sendToHerdr: boolean;
   alwaysShowPill: boolean;
@@ -33,12 +32,6 @@ export interface Settings {
 export interface Status {
   version: string;
   hotkeyError: string | null;
-  /** Single-modifier hotkeys, e.g. "Fn". */
-  modifierHotkeys: string[];
-  /** The hotkey listened for right now; a regular shortcut while Fn & co. aren't allowed. */
-  activeHotkey: string | null;
-  /** Whether BM Speak may paste and use single-key hotkeys (macOS Accessibility). */
-  canSimulateInput: boolean;
 }
 
 export interface InputDevice {
@@ -62,7 +55,7 @@ export type PillState =
   | { phase: "warming" }
   | { phase: "processing"; message: string };
 
-export type PermissionKind = "microphone" | "accessibility";
+export type PermissionKind = "microphone";
 
 export interface Permission {
   kind: PermissionKind;

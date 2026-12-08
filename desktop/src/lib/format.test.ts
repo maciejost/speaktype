@@ -20,9 +20,8 @@ describe("days", () => {
 });
 
 describe("hotkeys", () => {
-  it("splits single-modifier and combined hotkeys", () => {
-    expect(hotkeyParts("Fn")).toEqual(["fn"]);
-    expect(hotkeyParts("RightCommand")).toEqual(["Høyre ⌘"]);
+  it("splits combined hotkeys", () => {
     expect(hotkeyParts("Ctrl+Space")).toHaveLength(2);
+    expect(hotkeyParts("F18")).toEqual(["F18"]);
   });
 });

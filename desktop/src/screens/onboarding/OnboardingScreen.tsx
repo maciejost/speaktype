@@ -94,7 +94,7 @@ function Welcome() {
     <div className="flex flex-col items-center">
       <PillPreview className="mb-8" />
       <StepHeader title="Velkommen til BM Speak!">
-        Hold inne en tast, snakk som vanlig, og ordene dine havner i appen du bruker.
+        Hold inne en tast, snakk som vanlig, og lim inn teksten med ⌘V. I herdr havner den rett i panen.
       </StepHeader>
       <div className="mt-8 flex w-full flex-col gap-2">
         {features.map(({ icon, title, description }) => (
@@ -115,7 +115,7 @@ function Permissions() {
   return (
     <>
       <StepHeader title="Gi tilgang">
-        BM Speak lytter bare mens du dikterer. Med tilgjengelighet limer appen inn for deg; uten den trykker du ⌘V selv.
+        BM Speak lytter bare mens du dikterer. Mikrofonen er den eneste tilgangen appen trenger.
       </StepHeader>
       <div className="mt-8">
         <PermissionList />
@@ -129,7 +129,8 @@ function Ready() {
   return (
     <>
       <StepHeader title="Velg hurtigtast">
-        Klikk i et tekstfelt, {settings.recordingMode === "hold" ? "hold inne" : "trykk på"} tasten og snakk.
+        {settings.recordingMode === "hold" ? "Hold inne" : "Trykk på"} tasten og snakk. Teksten kopieres, så du limer
+        inn med ⌘V.
       </StepHeader>
       <Card className="mt-8 flex flex-col items-center gap-4 py-6">
         <HotkeyPicker />

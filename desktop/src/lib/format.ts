@@ -29,20 +29,8 @@ const KEY_NAMES: Record<string, string> = {
   Backslash: "\\",
 };
 
-/** Single-modifier hotkeys, as stored in settings, and how they're shown. */
-export const MODIFIER_HOTKEY_LABELS: Record<string, string> = {
-  Fn: "fn",
-  RightCommand: "Høyre ⌘",
-  LeftCommand: "Venstre ⌘",
-  RightOption: "Høyre ⌥",
-  LeftOption: "Venstre ⌥",
-  RightControl: "Høyre ⌃",
-  LeftControl: "Venstre ⌃",
-};
-
 /** Splits "Ctrl+Shift+Space" into display labels for keycaps. */
 export function hotkeyParts(hotkey: string): string[] {
-  if (MODIFIER_HOTKEY_LABELS[hotkey]) return [MODIFIER_HOTKEY_LABELS[hotkey]];
   return hotkey
     .split("+")
     .filter(Boolean)

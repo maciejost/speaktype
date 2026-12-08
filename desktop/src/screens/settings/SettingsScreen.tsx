@@ -1,5 +1,4 @@
 import {
-  ClipboardCheck,
   Command,
   Globe,
   Hand,
@@ -95,7 +94,7 @@ function GeneralTab() {
           icon={Keyboard}
           tone="neutral"
           label="Hurtigtast for diktering"
-          description="Virker i alle apper. Fn er lettest å nå."
+          description="Virker i alle apper. Teksten kopieres, så du limer inn med ⌘V."
           stacked
         >
           <HotkeyPicker />
@@ -142,25 +141,13 @@ function GeneralTab() {
           <Switch checked={settings.showTrayIcon} onChange={(showTrayIcon) => save({ showTrayIcon })} />
         </SettingRow>
         <SettingRow
-          icon={ClipboardCheck}
-          tone="neutral"
-          label="Gjenopprett utklippstavlen"
-          description={
-            settings.restoreClipboard
-              ? "Etter innliming legges det du hadde kopiert tilbake."
-              : "Dikteringen blir liggende på utklippstavlen etter innliming."
-          }
-        >
-          <Switch checked={settings.restoreClipboard} onChange={(restoreClipboard) => save({ restoreClipboard })} />
-        </SettingRow>
-        <SettingRow
           icon={SquareTerminal}
           tone="neutral"
           label="Send til herdr"
           description={
             settings.sendToHerdr
               ? "Når en terminal er fremst og herdr kjører, skrives teksten rett i panen som har fokus."
-              : "Teksten limes inn eller kopieres som ellers, også i herdr."
+              : "Teksten kopieres som ellers, også i herdr."
           }
         >
           <Switch checked={settings.sendToHerdr} onChange={(sendToHerdr) => save({ sendToHerdr })} />
@@ -294,7 +281,7 @@ function PermissionsTab() {
       <div className="mb-3 px-1">
         <h2 className="type-section">Tilganger</h2>
         <p className="mt-0.5 type-small text-ink-secondary">
-          Mikrofonen er påkrevd. Tilgjengelighet er valgfritt: uten den kopieres teksten, og du limer inn med ⌘V.
+          Mikrofonen er den eneste tilgangen BM Speak trenger.
         </p>
       </div>
       <PermissionList />

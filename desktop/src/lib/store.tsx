@@ -6,8 +6,6 @@ import { useTauriEvent } from "./useTauriEvent";
 interface AppStore {
   settings: Settings;
   status: Status;
-  /** The hotkey that starts dictation right now, which can differ from the saved one. */
-  activeHotkey: string;
   /** Saves a partial change. Rejects with the backend's message on failure. */
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
   refreshStatus: () => Promise<void>;
@@ -56,7 +54,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     start();
   }, [start]);
 
-  // Permissions can change while the app is in the background.
+  // A hotkey error can clear while the app is in the background.
   useEffect(() => {
     const onFocus = () => refreshStatus();
     window.addEventListener("focus", onFocus);
@@ -67,7 +65,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     refreshSettings();
     refreshStatus();
   });
-  useTauriEvent("status-changed", () => refreshStatus());
 
   const updateSettings = useCallback(
     async (patch: Partial<Settings>) => {
@@ -76,7 +73,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSettings(optimistic);
       try {
         setSettings(await api.saveSettings(optimistic));
-        if ("hotkey" in patch) refreshStatus();
+        if ("hotkey" in patch || "extraHotkey" in patch) refreshStatus();
       } catch (error) {
         setSettings(settings);
         throw error;
@@ -91,7 +88,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ? {
             settings,
             status,
-            activeHotkey: status.activeHotkey ?? settings.hotkey,
             updateSettings,
             refreshStatus,
           }

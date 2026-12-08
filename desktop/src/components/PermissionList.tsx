@@ -1,4 +1,4 @@
-import { Hand, Mic, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Mic, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Badge, Button, Card, SettingRow } from "@/components/ui";
 import { api, type PermissionKind } from "@/lib/api";
@@ -6,11 +6,6 @@ import { usePermissions } from "@/lib/hooks";
 
 const COPY: Record<PermissionKind, { icon: LucideIcon; title: string; description: string }> = {
   microphone: { icon: Mic, title: "Mikrofon", description: "For å høre og transkribere stemmen din." },
-  accessibility: {
-    icon: Hand,
-    title: "Tilgjengelighet (valgfritt)",
-    description: "Limer inn for deg og gjør fn-tasten mulig. Uten den kopieres teksten, og du trykker ⌘V.",
-  },
 };
 
 async function allow(kind: PermissionKind) {
@@ -18,7 +13,7 @@ async function allow(kind: PermissionKind) {
   // macOS only prompts once. If access is still missing, open System Settings.
   setTimeout(async () => {
     const permissions = await api.getPermissions();
-    if (kind === "microphone" && !permissions.find((p) => p.kind === kind)?.granted) {
+    if (!permissions.find((p) => p.kind === kind)?.granted) {
       api.openPermissionSettings(kind);
     }
   }, 800);

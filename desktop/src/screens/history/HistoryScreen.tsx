@@ -21,7 +21,7 @@ import { useStore } from "@/lib/store";
 import { groupHistory } from "./groupHistory";
 
 export function HistoryScreen() {
-  const { settings, status, activeHotkey } = useStore();
+  const { settings, status } = useStore();
   const { items } = useHistory();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -61,7 +61,7 @@ export function HistoryScreen() {
             title="Ingen dikteringer ennå"
             description={
               <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                {settings.recordingMode === "hold" ? "Hold inne" : "Trykk"} <Hotkey value={activeHotkey} /> i en hvilken som helst app
+                {settings.recordingMode === "hold" ? "Hold inne" : "Trykk"} <Hotkey value={settings.hotkey} /> i en hvilken som helst app
                 og begynn å snakke.
               </span>
             }
