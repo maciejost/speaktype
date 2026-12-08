@@ -2,6 +2,11 @@ mod audio;
 mod commands;
 mod dictation;
 mod engine;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "dictation starts using it in the next change")
+)]
+mod herdr;
 mod history;
 mod models;
 mod paste;
