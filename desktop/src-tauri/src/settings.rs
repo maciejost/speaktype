@@ -36,6 +36,9 @@ pub struct Settings {
     pub theme: Theme,
     /// Global shortcut in Tauri accelerator syntax, e.g. "Ctrl+Shift+Space".
     pub hotkey: String,
+    /// A second shortcut that works like `hotkey`, e.g. F18 on an external
+    /// keyboard. Empty when unused. Never a single modifier key.
+    pub extra_hotkey: String,
     pub recording_mode: RecordingMode,
     /// "no", "en", or "auto" to pick between them for each dictation.
     pub language: String,
@@ -55,6 +58,7 @@ impl Default for Settings {
         Self {
             theme: Theme::System,
             hotkey: crate::platform::DEFAULT_HOTKEY.to_string(),
+            extra_hotkey: String::new(),
             recording_mode: RecordingMode::Hold,
             language: "auto".to_string(),
             input_device: String::new(),
@@ -184,6 +188,7 @@ mod tests {
         for key in [
             "theme",
             "hotkey",
+            "extraHotkey",
             "recordingMode",
             "language",
             "inputDevice",

@@ -210,6 +210,15 @@ impl Phase {
     }
 }
 
+/// Why `extra` can't be the extra hotkey next to the `active` one, if it can't.
+/// Single modifier keys share one listener, which the main hotkey may need.
+fn extra_hotkey_problem(extra: &str, active: Option<&str>) -> Option<String> {
+    if platform::MODIFIER_HOTKEYS.contains(&extra) {
+        return Some("Den ekstra hurtigtasten kan ikke være en enkelt modifikatortast".into());
+    }
+    (active == Some(extra)).then(|| format!("{extra} er allerede hurtigtasten"))
+}
+
 /// The hotkey to listen for: `saved`, unless it's a single-modifier key that
 /// can't be listened for without simulated-input permission.
 pub fn effective_hotkey(saved: &str, can_simulate_input: bool) -> &str {
@@ -226,6 +235,8 @@ pub struct Controller {
     /// The hotkey actually registered, which may be [`FALLBACK_HOTKEY`]
     /// rather than the saved one. Held while registering, so changes don't interleave.
     registered: Arc<Mutex<Option<String>>>,
+    /// The extra hotkey, if one is registered.
+    extra: Arc<Mutex<Option<String>>>,
 }
 
 impl Controller {
@@ -234,6 +245,7 @@ impl Controller {
         let controller = Self {
             tx,
             registered: Arc::new(Mutex::new(None)),
+            extra: Arc::new(Mutex::new(None)),
         };
         let mut session = Session {
             app,
@@ -296,17 +308,40 @@ impl Controller {
                 }),
             )?;
         } else {
-            shortcuts
-                .on_shortcut(hotkey, move |_, _, event| {
-                    controller.send(match event.state {
-                        ShortcutState::Pressed => Event::HotkeyDown,
-                        ShortcutState::Released => Event::HotkeyUp,
-                    });
-                })
-                .map_err(|e| format!("Kunne ikke registrere {hotkey}: {e}"))?;
+            self.listen_for_shortcut(app, hotkey)?;
         }
         *registered = Some(hotkey.to_string());
         Ok(())
+    }
+
+    /// Registers a second, regular shortcut that works like the hotkey, in
+    /// place of the previous one. An empty `hotkey` turns it off.
+    pub fn register_extra_hotkey(&self, app: &AppHandle, hotkey: &str) -> Result<(), String> {
+        let mut registered = self.extra.lock_unpoisoned();
+        if let Some(previous) = registered.take() {
+            let _ = app.global_shortcut().unregister(previous.as_str());
+        }
+        if hotkey.is_empty() {
+            return Ok(());
+        }
+        if let Some(problem) = extra_hotkey_problem(hotkey, self.active_hotkey().as_deref()) {
+            return Err(problem);
+        }
+        self.listen_for_shortcut(app, hotkey)?;
+        *registered = Some(hotkey.to_string());
+        Ok(())
+    }
+
+    fn listen_for_shortcut(&self, app: &AppHandle, hotkey: &str) -> Result<(), String> {
+        let controller = self.clone();
+        app.global_shortcut()
+            .on_shortcut(hotkey, move |_, _, event| {
+                controller.send(match event.state {
+                    ShortcutState::Pressed => Event::HotkeyDown,
+                    ShortcutState::Released => Event::HotkeyUp,
+                });
+            })
+            .map_err(|e| format!("Kunne ikke registrere {hotkey}: {e}"))
     }
 
     /// The hotkey that's listened for right now, if any.
@@ -757,5 +792,16 @@ mod tests {
         }
         assert_eq!(effective_hotkey("Alt+Space", false), "Alt+Space");
         assert_eq!(effective_hotkey("Alt+Space", true), "Alt+Space");
+    }
+
+    #[test]
+    fn extra_hotkey_must_be_a_regular_shortcut_other_than_the_hotkey() {
+        assert_eq!(extra_hotkey_problem("F18", Some("Fn")), None);
+        assert_eq!(extra_hotkey_problem("F18", None), None);
+        assert!(extra_hotkey_problem("Fn", Some(FALLBACK_HOTKEY)).is_some());
+        assert_eq!(
+            extra_hotkey_problem(FALLBACK_HOTKEY, Some(FALLBACK_HOTKEY)),
+            Some(format!("{FALLBACK_HOTKEY} er allerede hurtigtasten"))
+        );
     }
 }

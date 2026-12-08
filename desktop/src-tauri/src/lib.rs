@@ -174,7 +174,10 @@ pub fn run() {
                     // already saved a change.
                     let settings = state.settings();
                     let result = state.controller.register_hotkey(&handle, &settings.hotkey);
-                    if let Err(e) = result {
+                    let extra = state
+                        .controller
+                        .register_extra_hotkey(&handle, &settings.extra_hotkey);
+                    if let Err(e) = result.and(extra) {
                         eprintln!("[hotkey] {e}");
                         *state.hotkey_error.lock_unpoisoned() = Some(e);
                     }

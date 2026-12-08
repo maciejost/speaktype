@@ -62,20 +62,34 @@ pub async fn save_settings(
 ) -> CommandResult<Settings> {
     let previous = state.settings();
     let hotkey_changed = settings.hotkey != previous.hotkey;
-
-    if hotkey_changed && let Err(e) = state.controller.register_hotkey(&app, &settings.hotkey) {
-        // Put the old hotkey back so dictation keeps working.
-        let _ = state.controller.register_hotkey(&app, &previous.hotkey);
-        return Err(e);
-    }
-    if let Err(e) = state.replace_settings(settings.clone()) {
-        // Keep the registered hotkey in step with the saved settings.
+    let extra_changed = settings.extra_hotkey != previous.extra_hotkey;
+    // Puts the old hotkeys back so dictation keeps working, and the
+    // registered hotkeys stay in step with the saved settings.
+    let restore = || {
         if hotkey_changed {
             let _ = state.controller.register_hotkey(&app, &previous.hotkey);
         }
+        if extra_changed {
+            let _ = state
+                .controller
+                .register_extra_hotkey(&app, &previous.extra_hotkey);
+        }
+    };
+
+    let mut registered = Ok(());
+    if hotkey_changed {
+        registered = state.controller.register_hotkey(&app, &settings.hotkey);
+    }
+    if extra_changed && registered.is_ok() {
+        registered = state
+            .controller
+            .register_extra_hotkey(&app, &settings.extra_hotkey);
+    }
+    if let Err(e) = registered.and_then(|()| state.replace_settings(settings.clone())) {
+        restore();
         return Err(e);
     }
-    if hotkey_changed {
+    if hotkey_changed || extra_changed {
         *state.hotkey_error.lock_unpoisoned() = None;
     }
     if settings.show_tray_icon != previous.show_tray_icon
