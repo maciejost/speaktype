@@ -1,0 +1,699 @@
+# Developer vocabulary for transcription.
+#
+# One term per line, written exactly as it should appear. Lines starting with #
+# are comments. Rebuild the app after editing.
+#
+# How it's used:
+# - Whisper is primed with your Dictionary words, then terms from the top of
+#   this file until its prompt is full (about 150 words). Put the terms you say
+#   most often first.
+# - Terms with a distinctive spelling are corrected wherever they're heard, even
+#   when spaced or cased differently ("type script" → "TypeScript",
+#   "nodejs" → "Node.js"). That covers terms with inner capitals (JUnit),
+#   digits (Log4j), dots or hyphens (Vue.js), and phrases with a capital
+#   (Spring Boot). Plain words like "React" or "REST" are only primed, since
+#   they're also ordinary words.
+
+# ---- Most used: primed first ----
+TypeScript
+JavaScript
+React
+Angular
+Next.js
+Node.js
+npm
+Vite
+Tailwind CSS
+Java
+Spring Boot
+Spring
+Kotlin
+Maven
+Gradle
+JUnit
+Mockito
+Hibernate
+JPA
+PostgreSQL
+Kafka
+Docker
+Kubernetes
+GitHub
+GitLab
+pull request
+merge request
+rebase
+commit
+branch
+API
+REST
+GraphQL
+JSON
+endpoint
+frontend
+backend
+deploy
+refactor
+IntelliJ
+VS Code
+Copilot
+
+# ---- Frontend: languages and frameworks ----
+HTML
+CSS
+Sass
+SCSS
+Less
+ECMAScript
+ES6
+ES2022
+JSX
+TSX
+React Native
+React Router
+React Query
+TanStack Query
+TanStack Router
+Redux
+Redux Toolkit
+Zustand
+MobX
+Jotai
+Recoil
+Vue
+Vue.js
+Nuxt
+Pinia
+Svelte
+SvelteKit
+SolidJS
+Astro
+Remix
+Gatsby
+Preact
+Qwik
+Lit
+Web Components
+Ember.js
+jQuery
+RxJS
+NgRx
+Angular CLI
+Angular Material
+Storybook
+Three.js
+D3.js
+Chart.js
+
+# ---- Frontend: styling and UI ----
+Tailwind
+PostCSS
+CSS Modules
+styled-components
+Emotion
+Bootstrap
+Material UI
+MUI
+Chakra UI
+shadcn/ui
+Radix UI
+Headless UI
+Ant Design
+Framer Motion
+Flexbox
+CSS Grid
+media query
+dark mode
+design system
+Figma
+accessibility
+a11y
+ARIA
+WCAG
+i18n
+responsive
+
+# ---- Frontend: build and tooling ----
+Webpack
+Rollup
+esbuild
+SWC
+Babel
+Turbopack
+Parcel
+pnpm
+Yarn
+Bun
+Deno
+npx
+package.json
+tsconfig.json
+node_modules
+ESLint
+Prettier
+Biome
+Stylelint
+Husky
+lint-staged
+monorepo
+Nx
+Turborepo
+Lerna
+tree shaking
+code splitting
+lazy loading
+hot module replacement
+HMR
+source map
+polyfill
+transpile
+bundler
+minify
+
+# ---- Frontend: browser and runtime ----
+DOM
+virtual DOM
+shadow DOM
+useState
+useEffect
+useMemo
+useCallback
+useRef
+useContext
+useReducer
+props
+state
+hook
+component
+hydration
+server-side rendering
+SSR
+SSG
+ISR
+client-side rendering
+CSR
+SPA
+PWA
+service worker
+Web Worker
+WebSocket
+WebAssembly
+WASM
+fetch
+Axios
+localStorage
+sessionStorage
+IndexedDB
+cookie
+CORS
+CSP
+Lighthouse
+Core Web Vitals
+LCP
+CLS
+INP
+Chrome DevTools
+Safari
+Firefox
+
+# ---- Frontend: testing ----
+Jest
+Vitest
+React Testing Library
+Cypress
+Playwright
+Puppeteer
+Selenium
+WebdriverIO
+Mock Service Worker
+MSW
+snapshot test
+end-to-end test
+E2E
+unit test
+integration test
+
+# ---- Java: language and platform ----
+JDK
+JRE
+JVM
+OpenJDK
+Temurin
+GraalVM
+Java 17
+Java 21
+Java 25
+Jakarta EE
+Java EE
+Javadoc
+JShell
+JAR
+WAR
+classpath
+garbage collector
+G1
+ZGC
+heap
+stack trace
+NullPointerException
+IllegalArgumentException
+IllegalStateException
+RuntimeException
+checked exception
+Optional
+Stream API
+lambda
+record
+sealed class
+virtual threads
+Project Loom
+CompletableFuture
+ExecutorService
+ThreadLocal
+synchronized
+volatile
+generics
+annotation
+interface
+abstract class
+enum
+POJO
+DTO
+DAO
+JavaBean
+Lombok
+@Getter
+@Setter
+@Builder
+@Data
+@Slf4j
+MapStruct
+Jackson
+Gson
+SLF4J
+Logback
+Log4j
+Log4j2
+Guava
+Apache Commons
+Vavr
+Kotlin Coroutines
+
+# ---- Java: Spring ----
+Spring Framework
+Spring MVC
+Spring WebFlux
+Spring Data
+Spring Data JPA
+Spring Security
+Spring Cloud
+Spring Batch
+Spring Integration
+Spring Boot Actuator
+Spring Initializr
+Spring Boot Starter
+application.properties
+application.yml
+@SpringBootApplication
+@RestController
+@Controller
+@Service
+@Repository
+@Component
+@Configuration
+@Bean
+@Autowired
+@Value
+@Transactional
+@GetMapping
+@PostMapping
+@PutMapping
+@DeleteMapping
+@RequestMapping
+@RequestBody
+@PathVariable
+@RequestParam
+@Entity
+@Table
+@Id
+@Column
+@OneToMany
+@ManyToOne
+@ManyToMany
+dependency injection
+inversion of control
+IoC
+bean
+ApplicationContext
+JdbcTemplate
+RestTemplate
+WebClient
+RestClient
+Feign
+OpenFeign
+Resilience4j
+Micrometer
+Thymeleaf
+
+# ---- Java: other frameworks ----
+Quarkus
+Micronaut
+Helidon
+Vert.x
+Dropwizard
+Jersey
+JAX-RS
+Jakarta REST
+Servlet
+Tomcat
+Jetty
+Undertow
+Netty
+WildFly
+JBoss
+Payara
+GlassFish
+
+# ---- Java: data and persistence ----
+JDBC
+Hibernate ORM
+EntityManager
+JPQL
+HQL
+Criteria API
+Querydsl
+jOOQ
+MyBatis
+Flyway
+Liquibase
+HikariCP
+connection pool
+lazy loading
+N+1 query
+transaction
+rollback
+MySQL
+MariaDB
+Oracle
+SQL Server
+H2
+SQLite
+MongoDB
+Redis
+Elasticsearch
+OpenSearch
+Cassandra
+DynamoDB
+Neo4j
+schema migration
+index
+foreign key
+primary key
+
+# ---- Java: build and testing ----
+pom.xml
+build.gradle
+build.gradle.kts
+Gradle Wrapper
+Maven Central
+Nexus
+Artifactory
+mvn clean install
+JUnit 5
+Jupiter
+AssertJ
+Hamcrest
+Testcontainers
+WireMock
+REST Assured
+MockMvc
+@SpringBootTest
+@MockBean
+@Test
+@BeforeEach
+@ParameterizedTest
+JaCoCo
+SonarQube
+SonarCloud
+Checkstyle
+SpotBugs
+PMD
+ArchUnit
+Pitest
+Gatling
+JMeter
+
+# ---- Messaging and integration ----
+Apache Kafka
+Kafka Streams
+Kafka Connect
+RabbitMQ
+ActiveMQ
+Amazon SQS
+Amazon SNS
+Pub/Sub
+message queue
+event-driven
+event sourcing
+CQRS
+outbox pattern
+saga pattern
+gRPC
+Protocol Buffers
+Protobuf
+Avro
+OpenAPI
+Swagger
+webhook
+idempotent
+
+# ---- Architecture ----
+microservices
+monolith
+modular monolith
+hexagonal architecture
+clean architecture
+domain-driven design
+DDD
+bounded context
+aggregate
+SOLID
+dependency inversion
+design pattern
+singleton
+factory
+builder pattern
+API gateway
+service mesh
+Istio
+circuit breaker
+rate limiting
+load balancer
+caching
+cache invalidation
+eventual consistency
+twelve-factor app
+
+# ---- Security and auth ----
+OAuth
+OAuth2
+OpenID Connect
+OIDC
+JWT
+JSON Web Token
+access token
+refresh token
+SAML
+SSO
+Keycloak
+Auth0
+Okta
+Azure AD
+Entra ID
+HTTPS
+TLS
+SSL
+mTLS
+XSS
+CSRF
+SQL injection
+OWASP
+bcrypt
+secret
+Vault
+
+# ---- Cloud and DevOps ----
+AWS
+Azure
+GCP
+Google Cloud
+EC2
+S3
+Lambda
+ECS
+EKS
+AKS
+GKE
+CloudFront
+Route 53
+IAM
+Terraform
+Pulumi
+Ansible
+Helm
+Argo CD
+Flux
+Kustomize
+Dockerfile
+Docker Compose
+Podman
+container
+pod
+namespace
+ingress
+ConfigMap
+Kubernetes Secret
+kubectl
+OpenShift
+CI/CD
+GitHub Actions
+GitLab CI
+Jenkins
+Jenkinsfile
+Azure DevOps
+CircleCI
+TeamCity
+pipeline
+staging
+production
+rollback
+blue-green deployment
+canary release
+feature flag
+infrastructure as code
+Prometheus
+Grafana
+Loki
+Jaeger
+Zipkin
+OpenTelemetry
+Datadog
+Splunk
+Kibana
+ELK
+Sentry
+New Relic
+observability
+tracing
+logging
+metrics
+alerting
+on-call
+SLA
+SLO
+
+# ---- Git and collaboration ----
+Git
+git pull
+git push
+git fetch
+git stash
+cherry-pick
+squash
+merge conflict
+fast-forward
+main branch
+feature branch
+trunk-based development
+code review
+LGTM
+Jira
+Confluence
+Bitbucket
+Slack
+Teams
+Notion
+Linear
+standup
+sprint
+backlog
+story points
+Scrum
+Kanban
+retro
+pair programming
+mob programming
+tech debt
+proof of concept
+PoC
+MVP
+
+# ---- Web and protocols ----
+HTTP
+HTTP/2
+HTTP/3
+GET
+POST
+PUT
+PATCH
+DELETE
+status code
+200 OK
+404
+500
+header
+query parameter
+path parameter
+payload
+request body
+response body
+content type
+JSON Schema
+YAML
+XML
+CSV
+UUID
+URL
+URI
+DNS
+CDN
+localhost
+port
+proxy
+reverse proxy
+Nginx
+Apache
+Caddy
+
+# ---- Editors and tools ----
+IntelliJ IDEA
+WebStorm
+Android Studio
+Eclipse
+NetBeans
+Visual Studio Code
+Neovim
+Vim
+Cursor
+ChatGPT
+Claude
+Postman
+Insomnia
+Bruno
+curl
+HTTPie
+DBeaver
+DataGrip
+pgAdmin
+Homebrew
+SDKMAN
+nvm
+macOS
+Linux
+Ubuntu
+terminal
+zsh
+bash
+iTerm
+Warp
+Ghostty

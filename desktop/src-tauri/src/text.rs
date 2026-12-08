@@ -3,7 +3,10 @@
 //! Whitespace normalization, dictionary replacements, filler removal and smart
 //! trailing punctuation.
 
-use std::sync::LazyLock;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 use regex::{NoExpand, Regex};
 use serde::{Deserialize, Serialize};
@@ -24,33 +27,168 @@ fn yes() -> bool {
     true
 }
 
-/// Terms developers say that Whisper tends to mangle without a hint.
-const DEVELOPER_TERMS: &str = "Git, GitHub, pull request, commit, merge, rebase, branch, \
-    TypeScript, JavaScript, React, Next.js, Node.js, npm, Rust, Cargo, Python, Kotlin, Swift, \
-    API, REST, GraphQL, JSON, YAML, SQL, Postgres, Docker, Kubernetes, CI/CD, VS Code, \
-    Copilot, frontend, backend, deploy, refactor, async, null, localhost.";
+/// Developer terms, one per line, most important first. See the file's header.
+const GLOSSARY: &str = include_str!("../glossary.txt");
 
-/// A Whisper prompt that primes developer vocabulary and the user's own
-/// dictionary words, so they come out spelled right.
+/// whisper.cpp keeps only the last 224 tokens of a prompt. Mixed-case terms
+/// take about three characters a token, so this stays safely inside that.
+const MAX_PROMPT_CHARS: usize = 600;
+
+fn glossary_terms() -> impl Iterator<Item = &'static str> {
+    GLOSSARY
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// A Whisper prompt that primes the user's dictionary words, then glossary
+/// terms in file order, until the prompt is full.
 pub fn vocabulary_prompt(dictionary: &[DictionaryEntry]) -> String {
-    let mut prompt = String::from(DEVELOPER_TERMS);
-    let words: Vec<&str> = dictionary
+    let own = dictionary
         .iter()
         .filter(|entry| entry.is_enabled)
         .map(|entry| entry.replacement.trim())
-        .filter(|word| !word.is_empty() && word.len() <= 40 && !word.contains('\n'))
-        .collect();
-    if !words.is_empty() {
-        prompt.push(' ');
-        prompt.push_str(&words.join(", "));
+        .filter(|word| !word.is_empty() && word.len() <= 40 && !word.contains('\n'));
+    let mut seen = HashSet::new();
+    let mut prompt = String::new();
+    for term in own.chain(glossary_terms().map(|term| -> &str { term })) {
+        if !seen.insert(term.to_lowercase()) {
+            continue;
+        }
+        // Room for ", " before the term and the final ".".
+        if prompt.len() + term.len() + 3 > MAX_PROMPT_CHARS {
+            break;
+        }
+        if !prompt.is_empty() {
+            prompt.push_str(", ");
+        }
+        prompt.push_str(term);
+    }
+    if !prompt.is_empty() {
         prompt.push('.');
     }
     prompt
 }
 
-/// Full pipeline: engine cleanup, then dictionary, then trailing punctuation.
+/// Glossary terms whose spelling can be restored wherever they're heard.
+struct Corrections {
+    pattern: Regex,
+    /// Canonical spelling, by the matched text's lowercase letters and digits.
+    canonical: HashMap<String, &'static str>,
+}
+
+static CORRECTIONS: LazyLock<Corrections> = LazyLock::new(|| {
+    let mut canonical = HashMap::new();
+    let mut alternatives = Vec::new();
+    for term in glossary_terms() {
+        let Some((annotation, parts)) = correctable(term) else {
+            continue;
+        };
+        if canonical.insert(letters_and_digits(term), term).is_some() {
+            continue;
+        }
+        let body = parts
+            .iter()
+            .map(|part| regex::escape(&part.to_lowercase()))
+            .collect::<Vec<_>>()
+            .join(r"[\s./_\-]?");
+        // Annotations may come out as "@GetMapping", "at get mapping" or "get mapping".
+        let prefix = if annotation { r"(?:@|\bat\s)?" } else { "" };
+        alternatives.push(format!(r"{prefix}\b{body}"));
+    }
+    // Longer alternatives first, so "Spring Boot Actuator" wins over "Spring Boot".
+    alternatives.sort_by_key(|a| std::cmp::Reverse(a.len()));
+    let pattern = Regex::new(&format!(r"(?i)(?:{})\b", alternatives.join("|")))
+        .expect("glossary terms are escaped");
+    Corrections { pattern, canonical }
+});
+
+/// Splits a term into the parts that may be spoken or written apart, if its
+/// spelling is distinctive enough to correct without hitting ordinary words:
+/// inner capitals (JUnit), digits (Log4j), separators (Vue.js), or a phrase
+/// with a capital (Spring Boot). Returns whether it's an annotation, too.
+fn correctable(term: &str) -> Option<(bool, Vec<String>)> {
+    let (annotation, body) = match term.strip_prefix('@') {
+        Some(rest) => (true, rest),
+        None => (false, term),
+    };
+    if !body
+        .chars()
+        .all(|c| c.is_alphanumeric() || " ./_-".contains(c))
+    {
+        return None;
+    }
+    let words: Vec<&str> = body.split_whitespace().collect();
+    let inner_capital = words.iter().any(|word| {
+        word.chars().skip(1).any(char::is_uppercase) && word.chars().any(char::is_lowercase)
+    });
+    let digit = body.chars().any(|c| c.is_ascii_digit());
+    let separator = words.iter().any(|word| word.contains(['.', '/', '_', '-']));
+    let capitalized_phrase = words.len() > 1 && body.chars().any(char::is_uppercase);
+    if !(inner_capital || digit || separator || capitalized_phrase) {
+        return None;
+    }
+    let parts: Vec<String> = body
+        .split(|c: char| !c.is_alphanumeric())
+        .flat_map(split_case)
+        .collect();
+    (!parts.is_empty()).then_some((annotation, parts))
+}
+
+/// "XMLHttpRequest" → ["XML", "Http", "Request"], "Log4j" → ["Log", "4", "j"].
+fn split_case(word: &str) -> Vec<String> {
+    let chars: Vec<char> = word.chars().collect();
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    for (i, &c) in chars.iter().enumerate() {
+        let prev = i.checked_sub(1).map(|p| chars[p]);
+        let next = chars.get(i + 1);
+        let boundary = prev.is_some_and(|p| {
+            (p.is_lowercase() && c.is_uppercase())
+                || (p.is_alphabetic() != c.is_alphabetic())
+                || (p.is_uppercase() && c.is_uppercase() && next.is_some_and(|n| n.is_lowercase()))
+        });
+        if boundary && !current.is_empty() {
+            parts.push(std::mem::take(&mut current));
+        }
+        current.push(c);
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    parts
+}
+
+fn letters_and_digits(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Restores the glossary spelling of distinctive terms, e.g. "type script" →
+/// "TypeScript" and "nodejs" → "Node.js".
+pub fn apply_glossary(text: &str) -> String {
+    let corrections = &*CORRECTIONS;
+    corrections
+        .pattern
+        .replace_all(text, |caps: &regex::Captures| {
+            let found = &caps[0];
+            let key = letters_and_digits(found);
+            let canonical = corrections.canonical.get(&key).or_else(|| {
+                // An annotation spoken as "at …".
+                key.strip_prefix("at")
+                    .and_then(|rest| corrections.canonical.get(rest))
+            });
+            canonical.map_or_else(|| found.to_string(), |c| (*c).to_string())
+        })
+        .into_owned()
+}
+
+/// Full pipeline: engine cleanup, glossary spellings, dictionary, then trailing punctuation.
 pub fn process(raw: &str, dictionary: &[DictionaryEntry]) -> String {
     let text = normalize_transcription(raw);
+    let text = apply_glossary(&text);
     let text = apply_dictionary(&text, dictionary);
     strip_trailing_period(&text)
 }
@@ -437,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn prompt_adds_enabled_dictionary_words() {
+    fn prompt_puts_dictionary_words_first_and_stays_within_budget() {
         let mut off = entry("kube", "Kubernetes", true);
         off.is_enabled = false;
         let prompt = vocabulary_prompt(&[
@@ -445,8 +583,56 @@ mod tests {
             off,
             entry("x", " ", true),
         ]);
-        assert!(prompt.starts_with(DEVELOPER_TERMS));
-        assert!(prompt.ends_with(" SpeakType."));
-        assert_eq!(vocabulary_prompt(&[]), DEVELOPER_TERMS);
+        assert!(
+            prompt.starts_with("SpeakType, TypeScript, JavaScript"),
+            "{prompt}"
+        );
+        assert!(prompt.ends_with('.'));
+        assert!(prompt.len() <= MAX_PROMPT_CHARS);
+        // Duplicates of glossary terms aren't repeated.
+        let own = vocabulary_prompt(&[entry("ts", "TypeScript", true)]);
+        assert_eq!(own.matches("TypeScript").count(), 1);
+    }
+
+    #[test]
+    fn glossary_restores_distinctive_spellings() {
+        assert_eq!(
+            apply_glossary("we use type script and nodejs with spring boot"),
+            "we use TypeScript and Node.js with Spring Boot"
+        );
+        assert_eq!(
+            apply_glossary("Junit og log 4 j i intellij, postgresql og graph ql"),
+            "JUnit og Log4j i IntelliJ, PostgreSQL og GraphQL"
+        );
+        assert_eq!(
+            apply_glossary("legg på at get mapping, @RestController og rest controller"),
+            "legg på @GetMapping, @RestController og @RestController"
+        );
+        assert_eq!(
+            apply_glossary("a null pointer exception in the ci cd pipeline"),
+            "a NullPointerException in the CI/CD pipeline"
+        );
+        assert_eq!(
+            apply_glossary("Spring Boot Actuator and spring boot"),
+            "Spring Boot Actuator and Spring Boot"
+        );
+    }
+
+    #[test]
+    fn glossary_leaves_ordinary_words_alone() {
+        let text = "Let's rest, react calmly, and test the data at the dom later.";
+        assert_eq!(apply_glossary(text), text);
+        assert_eq!(apply_glossary("TypeScriptish"), "TypeScriptish");
+    }
+
+    #[test]
+    fn splits_terms_into_spoken_parts() {
+        assert_eq!(split_case("XMLHttpRequest"), ["XML", "Http", "Request"]);
+        assert_eq!(split_case("Log4j"), ["Log", "4", "j"]);
+        assert_eq!(split_case("JUnit"), ["J", "Unit"]);
+        assert!(correctable("React").is_none());
+        assert!(correctable("REST").is_none());
+        assert!(correctable("N+1 query").is_none());
+        assert!(correctable("@Test").is_none());
     }
 }
