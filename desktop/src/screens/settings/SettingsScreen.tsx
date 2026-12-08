@@ -124,7 +124,7 @@ function GeneralTab() {
           icon={Command}
           tone="neutral"
           label="Show menu bar icon"
-          description="Quick access to dictation and SpeakType's window."
+          description="Quick access to dictation and BM Speak's window."
         >
           <Switch checked={settings.showTrayIcon} onChange={(showTrayIcon) => save({ showTrayIcon })} />
         </SettingRow>
@@ -134,8 +134,8 @@ function GeneralTab() {
           label="Restore clipboard after pasting"
           description={
             settings.restoreClipboard
-              ? "After SpeakType pastes, whatever you had copied is put back."
-              : "The transcript stays on your clipboard after SpeakType pastes it."
+              ? "After BM Speak pastes, whatever you had copied is put back."
+              : "The transcript stays on your clipboard after BM Speak pastes it."
           }
         >
           <Switch checked={settings.restoreClipboard} onChange={(restoreClipboard) => save({ restoreClipboard })} />
@@ -212,7 +212,7 @@ function AudioTab() {
       <div className="mb-3 flex items-end px-1">
         <div className="flex-1">
           <h2 className="type-section">Microphone</h2>
-          <p className="mt-0.5 type-small text-ink-secondary">SpeakType records from this input.</p>
+          <p className="mt-0.5 type-small text-ink-secondary">BM Speak records from this input.</p>
         </div>
         <Button size="sm" variant="ghost" icon={RotateCw} loading={refreshing} onClick={refresh}>
           Refresh

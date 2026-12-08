@@ -1,3 +1,3 @@
 fn main() {
-    speaktype_lib::run()
+    bm_speak_lib::run()
 }

@@ -35,7 +35,7 @@ export interface Status {
   modifierHotkeys: string[];
   /** The hotkey listened for right now; a regular shortcut while Fn & co. aren't allowed. */
   activeHotkey: string | null;
-  /** Whether SpeakType may paste and use single-key hotkeys (macOS Accessibility). */
+  /** Whether BM Speak may paste and use single-key hotkeys (macOS Accessibility). */
   canSimulateInput: boolean;
 }
 

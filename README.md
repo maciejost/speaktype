@@ -1,4 +1,4 @@
-# SpeakType
+# BM Speak
 
 Offline voice dictation for macOS. Hold a key, speak, let go, and the text lands where your cursor is. Speech is transcribed on your Mac, and nothing is sent anywhere.
 
@@ -9,11 +9,11 @@ It works **without Accessibility access**, which managed Macs often block:
 | Hotkey | fn (or any single modifier key) | ⌃⇧Space, or any custom shortcut |
 | Result | Pasted into the focused app | Copied to the clipboard; press ⌘V |
 
-SpeakType checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart.
+BM Speak checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart.
 
 ## Models and languages
 
-SpeakType transcribes **Norwegian and English**. Under Settings you choose Norwegian, English, or detection, which picks one of the two for each dictation.
+BM Speak transcribes **Norwegian and English**. Under Settings you choose Norwegian, English, or detection, which picks one of the two for each dictation.
 
 | Model | Best for | Download |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Developer vocabulary lives in [`desktop/src-tauri/glossary.txt`](desktop/src-tau
 
 ## Permissions
 
-SpeakType doesn't need any privacy settings changed, admin rights or MDM exceptions:
+BM Speak doesn't need any privacy settings changed, admin rights or MDM exceptions:
 
 | Permission | Needed? |
 | --- | --- |
@@ -53,7 +53,7 @@ Then:
 cd desktop
 npm install
 npm run app        # run with live reload
-npm run app:build  # build SpeakType.app and a .dmg into src-tauri/target/release/bundle
+npm run app:build  # build BM Speak.app and a .dmg into src-tauri/target/release/bundle
 ```
 
 ## Check

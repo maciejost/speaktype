@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 
 const BARS = [0.35, 0.7, 1, 0.55, 0.85, 0.4];
 
-/** The SpeakType mark: a neon waveform on a black rounded square, like the recorder pill. */
+/** The BM Speak mark: a neon waveform on a black rounded square, like the recorder pill. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn("shrink-0", className)}>

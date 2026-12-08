@@ -1,17 +1,17 @@
 [package]
-name = "speaktype-desktop"
+name = "bm-speak"
 version = "2.0.0"
 description = "Offline voice dictation for macOS"
 edition = "2024"
 rust-version = "1.88"
 
 [lib]
-name = "speaktype_lib"
+name = "bm_speak_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 # The Dock and task manager show this name while developing.
 [[bin]]
-name = "SpeakType"
+name = "bm-speak"
 path = "src/main.rs"
 
 [build-dependencies]

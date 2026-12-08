@@ -149,7 +149,7 @@ fn watch_simulated_input(app: &AppHandle) {
 
 pub fn run() {
     let app = tauri::Builder::default()
-        // Launching SpeakType again brings the running app forward instead of
+        // Launching BM Speak again brings the running app forward instead of
         // starting a second copy with its own tray icon and hotkey.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::open_main_window(app, None);
@@ -203,7 +203,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the main window keeps SpeakType running in the menu bar.
+            // Closing the main window keeps BM Speak running in the menu bar.
             if let ("main", WindowEvent::CloseRequested { api, .. }) = (window.label(), event) {
                 api.prevent_close();
                 let _ = window.hide();
@@ -229,7 +229,7 @@ pub fn run() {
             commands::open_main_window,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building SpeakType");
+        .expect("error while building BM Speak");
 
     app.run(|app, event| {
         // Clicking the Dock icon brings the hidden window back.

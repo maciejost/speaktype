@@ -20,7 +20,7 @@ export function ModelsScreen() {
     <Page>
       <PageHeader
         title="AI Models"
-        description="Every model runs on this computer. Pick the one SpeakType uses to transcribe."
+        description="Every model runs on this computer. Pick the one BM Speak uses to transcribe."
       />
 
       {installed.length > 0 && (

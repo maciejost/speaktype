@@ -12,7 +12,7 @@ export function Sidebar({ route, onNavigate }: { route: Route; onNavigate: (rout
 
       <div data-tauri-drag-region className="flex items-center gap-2.5 px-5 pt-1 pb-7">
         <LogoMark className="pointer-events-none size-8 ring-1 ring-white/15 rounded-control" />
-        <span className="pointer-events-none type-section">SpeakType</span>
+        <span className="pointer-events-none type-section">BM Speak</span>
       </div>
 
       <div className="flex flex-col gap-0.5 px-3">

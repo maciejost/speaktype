@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SpeakType",
+  "productName": "BM Speak",
   "version": "2.0.0",
-  "identifier": "com.maciejost.speaktype",
+  "identifier": "com.maciejost.bmspeak",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "SpeakType",
+        "title": "BM Speak",
         "url": "index.html",
         "width": 1200,
         "height": 800,
@@ -23,7 +23,7 @@
       },
       {
         "label": "pill",
-        "title": "SpeakType Recorder",
+        "title": "BM Speak Recorder",
         "url": "pill.html",
         "width": 520,
         "height": 84,

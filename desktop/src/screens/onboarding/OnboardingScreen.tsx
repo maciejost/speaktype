@@ -32,7 +32,7 @@ export function OnboardingScreen() {
       <header data-tauri-drag-region className="relative flex h-14 shrink-0 items-center justify-center">
         <div className="pointer-events-none flex items-center gap-2">
           <LogoMark className="size-6" />
-          <span className="type-label">SpeakType</span>
+          <span className="type-label">BM Speak</span>
         </div>
       </header>
 
@@ -106,7 +106,7 @@ function Welcome() {
   return (
     <div className="flex flex-col items-center">
       <PillPreview className="mb-10" />
-      <StepHeader title="Welcome to SpeakType!">
+      <StepHeader title="Welcome to BM Speak!">
         Hold a key, speak naturally, and your words appear in whatever app you're using.
       </StepHeader>
       <div className="mt-12 grid w-full grid-cols-3 gap-3">
@@ -126,7 +126,7 @@ function Permissions() {
   return (
     <>
       <StepHeader title="Allow access">
-        SpeakType only listens while you dictate. Accessibility lets it paste for you; without it, press ⌘V yourself.
+        BM Speak only listens while you dictate. Accessibility lets it paste for you; without it, press ⌘V yourself.
       </StepHeader>
       <div className="mt-10">
         <PermissionList />

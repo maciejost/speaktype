@@ -79,7 +79,7 @@ impl Whisper {
 impl Whisper {
     /// Whisper's own detection can pick any of its 99 languages, and often
     /// hears Norwegian as Danish or Nynorsk. This compares only the two
-    /// SpeakType supports, counting its close neighbours as Norwegian.
+    /// BM Speak supports, counting its close neighbours as Norwegian.
     fn detect_norwegian_or_english(&mut self, audio: &[f32]) -> Result<&'static str, String> {
         let threads = thread_count() as usize;
         self.state

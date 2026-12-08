@@ -133,7 +133,7 @@ mod tests {
     use super::*;
 
     fn temp_store() -> (SettingsStore, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("speaktype-test-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("bm-speak-test-{}", uuid::Uuid::new_v4()));
         (SettingsStore::new(dir.join("config")), dir)
     }
 
@@ -172,7 +172,7 @@ mod tests {
         let json = r#"{
             "theme": "light",
             "recordingMode": "toggle",
-            "dictionary": [{"id": "1", "trigger": "speak type", "replacement": "SpeakType"}]
+            "dictionary": [{"id": "1", "trigger": "bm speak", "replacement": "BM Speak"}]
         }"#;
         let settings: Settings = serde_json::from_str(json).unwrap();
         assert_eq!(settings.theme, Theme::Light);

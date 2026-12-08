@@ -451,10 +451,10 @@ mod tests {
 
     #[test]
     fn dictionary_matches_whole_words_case_insensitively() {
-        let entries = [entry("speak type", "SpeakType", true)];
+        let entries = [entry("bm speak", "BM Speak", true)];
         assert_eq!(
-            apply_dictionary("I use Speak   Type daily", &entries),
-            "I use SpeakType daily"
+            apply_dictionary("I use bm   SPEAK daily", &entries),
+            "I use BM Speak daily"
         );
         let entries = [entry("cat", "dog", true)];
         assert_eq!(
@@ -579,12 +579,12 @@ mod tests {
         let mut off = entry("kube", "Kubernetes", true);
         off.is_enabled = false;
         let prompt = vocabulary_prompt(&[
-            entry("speak type", "SpeakType", true),
+            entry("bm speak", "BM Speak", true),
             off,
             entry("x", " ", true),
         ]);
         assert!(
-            prompt.starts_with("SpeakType, TypeScript, JavaScript"),
+            prompt.starts_with("BM Speak, TypeScript, JavaScript"),
             "{prompt}"
         );
         assert!(prompt.ends_with('.'));
