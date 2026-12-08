@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { Badge, Button, Card, ConfirmDialog, IconButton, Page, PageHeader, ProgressBar, Spinner } from "@/components/ui";
 import { api, type ModelStatus } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { accuracyTier, formatBytes, formatLanguages, formatModelSize, speedTier } from "@/lib/format";
+import { accuracyTier, formatBytes, formatModelSize, speedTier } from "@/lib/format";
 import { useEngineStatus } from "@/lib/hooks";
 import { useStore } from "@/lib/store";
 
@@ -13,42 +13,21 @@ const COLUMNS =
 
 export function ModelsScreen() {
   const { models } = useStore();
-  const installed = models.filter((m) => m.downloaded);
-  const available = models.filter((m) => !m.downloaded);
-
   return (
     <Page>
-      <PageHeader
-        title="AI Models"
-        description="Every model runs on this computer. Pick the one BM Speak uses to transcribe."
-      />
-
-      {installed.length > 0 && (
-        <ModelList title="On this computer" description="Click a model to use it for dictation.">
-          {installed.map((model) => (
-            <ModelRow key={model.id} model={model} />
-          ))}
-        </ModelList>
-      )}
-
-      {available.length > 0 && (
-        <ModelList title="Available to download" description="Larger models are more accurate. Smaller ones are faster.">
-          {available.map((model) => (
-            <ModelRow key={model.id} model={model} />
-          ))}
-        </ModelList>
-      )}
+      <PageHeader title="AI Model" description="Runs on this computer and transcribes Norwegian and English." />
+      <ModelList>
+        {models.map((model) => (
+          <ModelRow key={model.id} model={model} />
+        ))}
+      </ModelList>
     </Page>
   );
 }
 
-function ModelList({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function ModelList({ children }: { children: ReactNode }) {
   return (
     <section className="mb-8">
-      <div className="mb-3 px-1">
-        <h2 className="type-section">{title}</h2>
-        <p className="mt-0.5 type-small text-ink-secondary">{description}</p>
-      </div>
       <Card padding="none">
         <div className={cn(COLUMNS, "hidden border-b border-line-subtle px-5 py-2.5 type-caption text-ink-muted @min-[760px]:grid")}>
           <span>Model</span>
@@ -97,7 +76,7 @@ function ModelRow({ model }: { model: ModelStatus }) {
             <h3 className="type-label">{model.name}</h3>
             <p className="mt-0.5 line-clamp-1 type-small text-ink-secondary">{model.description}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-ink-muted">
-              <span>{formatLanguages(model)}</span>
+              <span>Norwegian and English</span>
               <span className="@min-[760px]:hidden">
                 {speed} · {accuracy} · {formatModelSize(model.downloaded ? model.sizeMb : model.downloadMb)}
               </span>

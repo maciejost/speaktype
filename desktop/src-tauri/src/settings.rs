@@ -48,7 +48,7 @@ pub struct Settings {
     pub show_tray_icon: bool,
     pub dictionary: Vec<DictionaryEntry>,
     pub has_completed_onboarding: bool,
-    /// Set once the app has sent a new user to AI Models, so it only happens once.
+    /// Set once the app has sent a new user to AI Model, so it only happens once.
     pub has_shown_model_prompt: bool,
 }
 

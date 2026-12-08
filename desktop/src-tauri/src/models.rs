@@ -1,10 +1,8 @@
 //! Speech model catalog and downloads.
 //!
-//! Picked for dictating Norwegian and English as a developer:
-//!
-//! - Whisper: GGML files that whisper.cpp publishes on Hugging Face, with a
-//!   CoreML encoder so they can run on the Neural Engine.
-//! - Parakeet: an int8 ONNX export of NVIDIA's Parakeet TDT, one folder of files.
+//! Whisper Large v3 Turbo, the best balance of speed and accuracy for
+//! dictating Norwegian and English: the GGML file whisper.cpp publishes on
+//! Hugging Face, plus an optional CoreML encoder for the Neural Engine.
 
 use std::{
     collections::HashMap,
@@ -25,28 +23,12 @@ use crate::{LockExt, platform};
 /// Where whisper.cpp publishes its GGML files and CoreML encoders.
 const WHISPER_REPO: &str = "ggerganov/whisper.cpp";
 
-/// Files in a Parakeet model folder, as `ParakeetModel::load` expects them.
-const PARAKEET_FILES: &[&str] = &[
-    "nemo128.onnx",
-    "vocab.txt",
-    "decoder_joint-model.int8.onnx",
-    "encoder-model.int8.onnx",
-];
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum EngineKind {
-    Whisper,
-    Parakeet,
-}
-
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelInfo {
     pub id: &'static str,
     pub name: &'static str,
-    pub engine: EngineKind,
-    /// Whisper: the GGML file name. Parakeet: the folder name.
+    /// The GGML file name.
     #[serde(skip)]
     pub file: &'static str,
     /// Hugging Face repo the files come from.
@@ -59,78 +41,44 @@ pub struct ModelInfo {
     pub size_mb: u32,
     /// Extra download for Neural Engine acceleration, where available.
     pub accelerator_mb: u32,
-    pub english_only: bool,
     pub description: &'static str,
-    /// Relative scores out of 10, shown as bars in AI Models.
+    /// Relative scores out of 10, shown as bars in AI Model.
     pub speed: f64,
     pub accuracy: f64,
 }
 
 /// Neural Engine files up to this size download with the model. Larger ones
-/// (1.1 GB for Turbo) are an optional extra the user adds from AI Models.
+/// (1.1 GB for Turbo) are an optional extra the user adds from AI Model.
 const AUTO_ACCELERATOR_MB: u32 = 200;
 
 const WHISPER: ModelInfo = ModelInfo {
     id: "",
     name: "",
-    engine: EngineKind::Whisper,
     file: "",
     repo: WHISPER_REPO,
     coreml_encoder: None,
     size_mb: 0,
     accelerator_mb: 0,
-    english_only: false,
     description: "",
     speed: 0.0,
     accuracy: 0.0,
 };
 
-pub const CATALOG: &[ModelInfo] = &[
-    ModelInfo {
-        id: "large-v3-turbo-q5",
-        name: "Whisper Large v3 Turbo (compressed)",
-        file: "ggml-large-v3-turbo-q5_0.bin",
-        coreml_encoder: Some("ggml-large-v3-turbo-encoder.mlmodelc.zip"),
-        size_mb: 547,
-        accelerator_mb: 1119,
-        description: "Fast and accurate in both Norwegian and English. A good all-rounder.",
-        speed: 7.5,
-        accuracy: 9.4,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "parakeet-tdt-v2",
-        name: "Parakeet v2 (English)",
-        engine: EngineKind::Parakeet,
-        file: "parakeet-tdt-0.6b-v2-int8",
-        repo: "istupakov/parakeet-tdt-0.6b-v2-onnx",
-        size_mb: 631,
-        english_only: true,
-        description: "The fastest, with punctuation. English only.",
-        speed: 9.8,
-        accuracy: 9.1,
-        ..WHISPER
-    },
-];
+pub const CATALOG: &[ModelInfo] = &[ModelInfo {
+    id: "large-v3-turbo-q5",
+    name: "Whisper Large v3 Turbo (compressed)",
+    file: "ggml-large-v3-turbo-q5_0.bin",
+    coreml_encoder: Some("ggml-large-v3-turbo-encoder.mlmodelc.zip"),
+    size_mb: 547,
+    accelerator_mb: 1119,
+    description: "Fast and accurate in both Norwegian and English. A good all-rounder.",
+    speed: 7.5,
+    accuracy: 9.4,
+    ..WHISPER
+}];
 
-/// Whether this build includes Parakeet. Intel Macs don't (see build.rs).
-pub const PARAKEET: bool = cfg!(parakeet);
-
-impl ModelInfo {
-    /// Whether this build can run the model.
-    pub fn is_available(&self) -> bool {
-        self.engine != EngineKind::Parakeet || PARAKEET
-    }
-}
-
-/// The models this build can run, in catalog order.
-pub fn available() -> impl Iterator<Item = &'static ModelInfo> {
-    CATALOG.iter().filter(|m| m.is_available())
-}
-
-/// A model this build can run, by id.
 pub fn find(id: &str) -> Option<&'static ModelInfo> {
-    available().find(|m| m.id == id)
+    CATALOG.iter().find(|m| m.id == id)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -200,7 +148,7 @@ impl ModelStore {
         self.active.lock_unpoisoned()
     }
 
-    /// The Whisper file or Parakeet folder the engine loads.
+    /// The GGML file the engine loads.
     pub fn path(&self, model: &ModelInfo) -> PathBuf {
         self.dir.join(model.file)
     }
@@ -213,38 +161,26 @@ impl ModelStore {
     /// Files for a model on this OS. The Neural Engine companion is included when
     /// `with_accelerator` is true.
     fn assets(&self, model: &ModelInfo, with_accelerator: bool) -> Vec<Asset> {
-        match model.engine {
-            EngineKind::Whisper => {
-                let mut assets = vec![Asset {
-                    url: format!(
-                        "https://huggingface.co/{}/resolve/main/{}",
-                        model.repo, model.file
-                    ),
-                    dest: self.path(model),
-                    zipped: false,
-                }];
-                if let (true, Some(zip), Some(dest)) = (
-                    with_accelerator,
-                    model.coreml_encoder,
-                    self.coreml_path(model),
-                ) {
-                    assets.push(Asset {
-                        url: format!("https://huggingface.co/{WHISPER_REPO}/resolve/main/{zip}"),
-                        dest,
-                        zipped: true,
-                    });
-                }
-                assets
-            }
-            EngineKind::Parakeet => PARAKEET_FILES
-                .iter()
-                .map(|file| Asset {
-                    url: format!("https://huggingface.co/{}/resolve/main/{file}", model.repo),
-                    dest: self.path(model).join(file),
-                    zipped: false,
-                })
-                .collect(),
+        let mut assets = vec![Asset {
+            url: format!(
+                "https://huggingface.co/{}/resolve/main/{}",
+                model.repo, model.file
+            ),
+            dest: self.path(model),
+            zipped: false,
+        }];
+        if let (true, Some(zip), Some(dest)) = (
+            with_accelerator,
+            model.coreml_encoder,
+            self.coreml_path(model),
+        ) {
+            assets.push(Asset {
+                url: format!("https://huggingface.co/{WHISPER_REPO}/resolve/main/{zip}"),
+                dest,
+                zipped: true,
+            });
         }
+        assets
     }
 
     /// Ready to transcribe. Files only appear under their final names once
@@ -254,13 +190,7 @@ impl ModelStore {
     }
 
     fn is_ready(&self, model: &ModelInfo) -> bool {
-        match model.engine {
-            EngineKind::Whisper => self.path(model).is_file(),
-            EngineKind::Parakeet => {
-                let dir = self.path(model);
-                PARAKEET_FILES.iter().all(|f| dir.join(f).is_file())
-            }
-        }
+        self.path(model).is_file()
     }
 
     fn accelerator(&self, model: &ModelInfo) -> Accelerator {
@@ -273,7 +203,8 @@ impl ModelStore {
 
     pub fn statuses(&self) -> Vec<ModelStatus> {
         let active = self.active();
-        available()
+        CATALOG
+            .iter()
             .map(|m| ModelStatus {
                 info: *m,
                 downloaded: self.is_ready(m),
@@ -569,23 +500,6 @@ mod tests {
         assert_eq!(ids.len(), CATALOG.len());
     }
 
-    #[test]
-    fn parakeet_assets_live_in_one_folder() {
-        let store = ModelStore::new(PathBuf::from("/models"));
-        let assets = store.assets(find("parakeet-tdt-v2").unwrap(), true);
-        assert_eq!(assets.len(), PARAKEET_FILES.len());
-        assert!(
-            assets
-                .iter()
-                .all(|a| a.dest.starts_with("/models/parakeet-tdt-0.6b-v2-int8"))
-        );
-        assert!(
-            assets[0]
-                .url
-                .starts_with("https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/")
-        );
-    }
-
     /// A fresh models directory under the system temp dir, removed on drop.
     struct TempStore {
         store: ModelStore,
@@ -603,16 +517,7 @@ mod tests {
         }
 
         fn touch(&self, model: &ModelInfo) {
-            let path = self.store.path(model);
-            match model.engine {
-                EngineKind::Whisper => std::fs::write(path, b"ggml").unwrap(),
-                EngineKind::Parakeet => {
-                    std::fs::create_dir_all(&path).unwrap();
-                    for file in PARAKEET_FILES {
-                        std::fs::write(path.join(file), b"onnx").unwrap();
-                    }
-                }
-            }
+            std::fs::write(self.store.path(model), b"ggml").unwrap();
         }
     }
 
@@ -658,25 +563,13 @@ mod tests {
     fn large_encoders_are_an_optional_extra() {
         let store = ModelStore::new(PathBuf::from("/nonexistent/models"));
         let statuses = store.statuses();
-        assert_eq!(statuses.len(), available().count());
+        assert_eq!(statuses.len(), CATALOG.len());
         let turbo = statuses
             .iter()
             .find(|s| s.info.id == "large-v3-turbo-q5")
             .unwrap();
         assert_eq!(turbo.download_mb, 547);
         assert!(statuses.iter().all(|s| !s.downloaded && !s.downloading));
-    }
-
-    #[test]
-    fn parakeet_is_ready_only_with_every_file() {
-        let temp = TempStore::new();
-        let model = find("parakeet-tdt-v2").unwrap();
-        assert!(!temp.store.is_downloaded(model.id));
-        temp.touch(model);
-        assert!(temp.store.is_downloaded(model.id));
-        std::fs::remove_file(temp.store.path(model).join(PARAKEET_FILES[1])).unwrap();
-        assert!(!temp.store.is_downloaded(model.id));
-        assert!(!temp.store.is_downloaded("no-such-model"));
     }
 
     #[test]

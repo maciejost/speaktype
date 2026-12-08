@@ -11,14 +11,9 @@ It works **without Accessibility access**, which managed Macs often block:
 
 BM Speak checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart.
 
-## Models and languages
+## Model and languages
 
-BM Speak transcribes **Norwegian and English**. Under Settings you choose Norwegian, English, or detection, which picks one of the two for each dictation.
-
-| Model | Best for | Download |
-| --- | --- | --- |
-| Whisper Large v3 Turbo (compressed) | Norwegian and English, fast | 547 MB |
-| Parakeet v2 | English, fastest | 631 MB |
+BM Speak transcribes **Norwegian and English** with one model, **Whisper Large v3 Turbo** (compressed, 547 MB), the best balance of speed and accuracy for both. In AI Model you can add its Neural Engine encoder (1.1 GB) to make it faster. Under Settings you choose Norwegian, English, or detection, which picks one of the two for each dictation.
 
 Developer vocabulary lives in [`desktop/src-tauri/glossary.txt`](desktop/src-tauri/glossary.txt): about 650 frontend, Java backend and DevOps terms. Whisper is primed with your Dictionary words and the terms at the top of the file. Terms with a distinctive spelling are also corrected after transcription, so "type script", "nodejs" and "at get mapping" become "TypeScript", "Node.js" and "@GetMapping". Edit the file and rebuild to change it. Filler words ("um", "øh") are always removed, and a lone trailing period is dropped when you dictate just a word, link or email.
 

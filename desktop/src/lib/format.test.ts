@@ -4,7 +4,6 @@ import {
   formatBytes,
   formatClock,
   formatDuration,
-  formatLanguages,
   formatModelSize,
   hotkeyParts,
   speedTier,
@@ -43,11 +42,6 @@ describe("models", () => {
     expect(speedTier(7.5)).toBe("Fast");
     expect(accuracyTier(9.4)).toBe("Flawless");
     expect(accuracyTier(6)).toBe("Rough");
-  });
-
-  it("describes language coverage", () => {
-    expect(formatLanguages({ englishOnly: true })).toBe("English only");
-    expect(formatLanguages({ englishOnly: false })).toBe("Norwegian and English");
   });
 });
 

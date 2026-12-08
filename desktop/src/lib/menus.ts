@@ -44,19 +44,3 @@ export async function showLanguageMenu(settings: Settings) {
   });
   await menu.popup();
 }
-
-export async function showModelMenu(settings: Settings) {
-  const models = (await api.listModels()).filter((m) => m.downloaded);
-  const menu = await Menu.new({
-    items: [
-      ...models.map((model) => ({
-        text: model.name,
-        checked: model.id === settings.selectedModel,
-        action: () => save({ selectedModel: model.id }),
-      })),
-      ...(models.length ? [{ item: "Separator" as const }] : []),
-      { text: "Manage models…", action: () => api.openMainWindow("models") },
-    ],
-  });
-  await menu.popup();
-}

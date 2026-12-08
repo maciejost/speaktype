@@ -38,9 +38,6 @@ block2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString"] }
 core-foundation = "0.10"
 
-# Parakeet, through ONNX Runtime. It has no build for Intel Macs (see build.rs).
-[target.'cfg(target_arch = "aarch64")'.dependencies]
-transcribe-rs = { version = "0.3", default-features = false, features = ["onnx", "ort-coreml"] }
 
 [profile.release]
 lto = true

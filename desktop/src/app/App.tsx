@@ -20,7 +20,7 @@ export function App() {
   });
   useApplyTheme(settings.theme);
 
-  // First launch without a model: start on AI Models, once.
+  // First launch without a model: start on AI Model, once.
   useEffect(() => {
     if (!settings.hasShownModelPrompt && !models.some((m) => m.downloaded) && models.length > 0) {
       setRoute("models");

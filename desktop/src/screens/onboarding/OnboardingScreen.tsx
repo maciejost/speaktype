@@ -144,7 +144,7 @@ function ModelStep() {
   return (
     <>
       <StepHeader title="Get a speech model">
-        Transcription happens on your computer. Whisper Turbo handles Norwegian and English. Add Parakeet later in AI Models for faster English.
+        Transcription happens on your computer. Whisper Turbo handles Norwegian and English.
       </StepHeader>
 
       {model && (

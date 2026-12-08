@@ -1,29 +1,18 @@
-//! Speech-to-text engines behind one interface.
-//!
-//! - Whisper runs through whisper.cpp. On macOS it uses Metal, and the Neural
-//!   Engine for the encoder when the model's CoreML companion is downloaded.
-//! - Parakeet runs through ONNX Runtime.
+//! Whisper through whisper.cpp. It runs on Metal, and on the Neural Engine
+//! for the encoder when the model's CoreML companion is downloaded.
 
-#[cfg(parakeet)]
-mod parakeet;
 mod whisper;
 
 use std::path::Path;
 
 pub use whisper::silence_logs;
 
-use crate::models::{EngineKind, ModelInfo};
-
-enum Loaded {
-    Whisper(whisper::Whisper),
-    #[cfg(parakeet)]
-    Parakeet(parakeet::Parakeet),
-}
+use crate::models::ModelInfo;
 
 /// At most one model in memory, with the id it was loaded as.
 #[derive(Default)]
 pub struct Engine {
-    loaded: Option<(&'static str, Loaded)>,
+    loaded: Option<(&'static str, whisper::Whisper)>,
 }
 
 impl Engine {
@@ -38,14 +27,7 @@ impl Engine {
             return Ok(());
         }
         self.loaded = None;
-        let loaded = match model.engine {
-            EngineKind::Whisper => Loaded::Whisper(whisper::Whisper::load(path)?),
-            #[cfg(parakeet)]
-            EngineKind::Parakeet => Loaded::Parakeet(parakeet::Parakeet::load(path)?),
-            #[cfg(not(parakeet))]
-            EngineKind::Parakeet => return Err("Parakeet models don't run on Intel Macs".into()),
-        };
-        self.loaded = Some((model.id, loaded));
+        self.loaded = Some((model.id, whisper::Whisper::load(path)?));
         Ok(())
     }
 
@@ -54,7 +36,7 @@ impl Engine {
     }
 
     /// Transcribes 16 kHz mono audio. `language` is "no", "en" or "auto", and
-    /// `prompt` primes Whisper's vocabulary. Parakeet only writes English.
+    /// `prompt` primes the vocabulary.
     pub fn transcribe(
         &mut self,
         samples: &[f32],
@@ -62,9 +44,7 @@ impl Engine {
         prompt: &str,
     ) -> Result<String, String> {
         match &mut self.loaded {
-            Some((_, Loaded::Whisper(model))) => model.transcribe(samples, language, prompt),
-            #[cfg(parakeet)]
-            Some((_, Loaded::Parakeet(model))) => model.transcribe(samples),
+            Some((_, model)) => model.transcribe(samples, language, prompt),
             None => Err("No model loaded".into()),
         }
     }

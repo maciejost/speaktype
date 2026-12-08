@@ -45,19 +45,15 @@ export interface InputDevice {
   isDefault: boolean;
 }
 
-export type EngineKind = "whisper" | "parakeet";
-
 export interface ModelStatus {
   id: string;
   name: string;
-  engine: EngineKind;
   sizeMb: number;
   /** Size of a fresh download here, including Neural Engine files included by default. */
   downloadMb: number;
   /** Optional Neural Engine files for Whisper on macOS. */
   acceleratorMb: number;
   accelerator: "none" | "missing" | "installed";
-  englishOnly: boolean;
   description: string;
   speed: number;
   accuracy: number;

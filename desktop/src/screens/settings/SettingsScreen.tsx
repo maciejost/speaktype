@@ -180,7 +180,6 @@ function LanguageSection() {
           className="w-[240px]"
         />
       </SettingRow>
-      <div className="px-5 py-3.5 type-small text-ink-muted">Parakeet only writes English, whatever you choose here.</div>
     </Section>
   );
 }
