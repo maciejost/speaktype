@@ -1,32 +1,23 @@
-import { ArrowDown, ArrowLeft, ArrowRight, Check, Feather, Lock, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Feather, Lock, Zap, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { PillPreview } from "@/components/brand/PillPreview";
 import { HotkeyPicker } from "@/components/settings/HotkeyPicker";
 import { PermissionList } from "@/components/PermissionList";
-import { Button, Card, IconTile, ProgressBar } from "@/components/ui";
+import { Button, Card, IconTile } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatModelSize } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
-type Step = "welcome" | "permissions" | "model" | "ready";
-
-/** The model for Norwegian and English. */
-const STARTER_MODEL = "large-v3-turbo-q5";
+type Step = "welcome" | "permissions" | "ready";
+const STEPS: Step[] = ["welcome", "permissions", "ready"];
 
 export function OnboardingScreen() {
-  const { models, updateSettings } = useStore();
-  // A model shipped in the app needs no download step.
-  const steps: Step[] = models.some((m) => m.bundled)
-    ? ["welcome", "permissions", "ready"]
-    : ["welcome", "permissions", "model", "ready"];
+  const { updateSettings } = useStore();
   const [index, setIndex] = useState(0);
-  const step = steps[index];
+  const step = STEPS[index];
   const back = () => setIndex((i) => Math.max(0, i - 1));
-  const next = () => setIndex((i) => Math.min(steps.length - 1, i + 1));
-  const finish = () => updateSettings({ hasCompletedOnboarding: true, hasShownModelPrompt: true });
-  // Dictation can't work without a model, so the model step can't be skipped.
-  const blocked = step === "model" && !models.some((m) => m.downloaded);
+  const next = () => setIndex((i) => Math.min(STEPS.length - 1, i + 1));
+  const finish = () => updateSettings({ hasCompletedOnboarding: true });
 
   return (
     <div className="relative flex h-full flex-col bg-app">
@@ -43,7 +34,6 @@ export function OnboardingScreen() {
         <div className="my-auto w-full max-w-[600px] py-8">
           {step === "welcome" && <Welcome />}
           {step === "permissions" && <Permissions />}
-          {step === "model" && <ModelStep />}
           {step === "ready" && <Ready />}
         </div>
       </div>
@@ -57,7 +47,7 @@ export function OnboardingScreen() {
           )}
         </div>
         <div className="flex gap-1.5">
-          {steps.map((s, i) => (
+          {STEPS.map((s, i) => (
             <span
               key={s}
               className={cn(
@@ -77,8 +67,6 @@ export function OnboardingScreen() {
             <Button
               variant="accent"
               size="lg"
-              disabled={blocked}
-              title={blocked ? "Download a model to continue" : undefined}
               onClick={next}
             >
               {step === "welcome" ? "Get started" : "Continue"}
@@ -134,49 +122,6 @@ function Permissions() {
       <div className="mt-10">
         <PermissionList />
       </div>
-    </>
-  );
-}
-
-function ModelStep() {
-  const { models, progress, downloadModel, downloadErrors } = useStore();
-  const model = models.find((m) => m.id === STARTER_MODEL);
-  const p = model && progress[model.id];
-  const fraction = p && p.total ? p.downloaded / p.total : 0;
-
-  return (
-    <>
-      <StepHeader title="Get a speech model">
-        Transcription happens on your computer. Whisper Turbo handles Norwegian and English.
-      </StepHeader>
-
-      {model && (
-        <Card className="mt-10 flex items-center gap-4">
-          <IconTile icon={model.downloaded ? Check : ArrowDown} tone={model.downloaded ? "success" : "brand"} size="md" />
-          <div className="min-w-0 flex-1">
-            <h2 className="type-label">{model.name}</h2>
-            <p className="mt-0.5 type-small text-ink-secondary">
-              {formatModelSize(model.downloadMb)} · Norwegian and English
-            </p>
-            {model.downloading && <ProgressBar value={fraction} className="mt-3" />}
-            {downloadErrors[model.id] && <p className="mt-2 type-small text-danger">{downloadErrors[model.id]}</p>}
-          </div>
-          {model.downloaded ? (
-            <span className="type-label text-success">Ready</span>
-          ) : model.downloading ? (
-            <span className="type-small font-medium text-ink-secondary tabular-nums">{Math.round(fraction * 100)}%</span>
-          ) : (
-            <Button variant="accent" onClick={() => downloadModel(model.id)}>
-              Download
-            </Button>
-          )}
-        </Card>
-      )}
-      {!models.some((m) => m.downloaded) && (
-        <p className="mt-4 text-center type-small text-ink-muted">
-          {model?.downloading ? "You can continue once the download finishes." : "Download a model to continue."}
-        </p>
-      )}
     </>
   );
 }

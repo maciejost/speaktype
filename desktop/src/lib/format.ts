@@ -45,16 +45,6 @@ export function hotkeyParts(hotkey: string): string[] {
     .map((part) => KEY_NAMES[part] || part);
 }
 
-export function formatModelSize(mb: number) {
-  return mb >= 1000 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
-}
-
-export function formatBytes(bytes: number) {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(0)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
 /** 75 → "1:15" */
 export function formatClock(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds));
@@ -96,21 +86,4 @@ export function formatDay(ms: number) {
 export function startOfDay(ms: number) {
   const d = new Date(ms);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-/** Speed tiers. */
-export function speedTier(score: number) {
-  if (score >= 9.5) return "Blazing";
-  if (score >= 8.5) return "Very fast";
-  if (score >= 7) return "Fast";
-  if (score >= 5.5) return "Steady";
-  return "Relaxed";
-}
-
-export function accuracyTier(score: number) {
-  if (score >= 9.3) return "Flawless";
-  if (score >= 8.7) return "Sharp";
-  if (score >= 8) return "Reliable";
-  if (score >= 7) return "Solid";
-  return "Rough";
 }

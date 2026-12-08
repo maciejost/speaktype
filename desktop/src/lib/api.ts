@@ -17,7 +17,6 @@ export interface Settings {
   theme: Theme;
   hotkey: string;
   recordingMode: RecordingMode;
-  selectedModel: string;
   language: string;
   inputDevice: string;
   restoreClipboard: boolean;
@@ -25,7 +24,6 @@ export interface Settings {
   showTrayIcon: boolean;
   dictionary: DictionaryEntry[];
   hasCompletedOnboarding: boolean;
-  hasShownModelPrompt: boolean;
 }
 
 export interface Status {
@@ -43,35 +41,6 @@ export interface InputDevice {
   id: string;
   name: string;
   isDefault: boolean;
-}
-
-export interface ModelStatus {
-  id: string;
-  name: string;
-  sizeMb: number;
-  /** Size of a fresh download here, including Neural Engine files included by default. */
-  downloadMb: number;
-  /** Optional Neural Engine files for Whisper on macOS. */
-  acceleratorMb: number;
-  accelerator: "none" | "missing" | "installed";
-  description: string;
-  speed: number;
-  accuracy: number;
-  downloaded: boolean;
-  downloading: boolean;
-  /** Shipped inside the app; only its Neural Engine files can be removed. */
-  bundled: boolean;
-}
-
-export interface DownloadProgress {
-  id: string;
-  downloaded: number;
-  total: number;
-}
-
-export interface EngineStatus {
-  loaded: string | null;
-  loading: string | null;
 }
 
 export interface HistoryItem {
@@ -102,11 +71,6 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   listInputDevices: () => invoke<InputDevice[]>("list_input_devices"),
 
-  listModels: () => invoke<ModelStatus[]>("list_models"),
-  getEngineStatus: () => invoke<EngineStatus>("get_engine_status"),
-  downloadModel: (id: string, accelerator?: boolean) => invoke<void>("download_model", { id, accelerator }),
-  cancelDownload: (id: string) => invoke<void>("cancel_download", { id }),
-  deleteModel: (id: string) => invoke<void>("delete_model", { id }),
 
   getHistory: () => invoke<HistoryItem[]>("get_history"),
   deleteHistoryItem: (id: string) => invoke<void>("delete_history_item", { id }),

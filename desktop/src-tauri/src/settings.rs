@@ -37,8 +37,6 @@ pub struct Settings {
     /// Global shortcut in Tauri accelerator syntax, e.g. "Ctrl+Shift+Space".
     pub hotkey: String,
     pub recording_mode: RecordingMode,
-    /// Id from `models::CATALOG`, or empty when nothing is selected yet.
-    pub selected_model: String,
     /// "no", "en", or "auto" to pick between them for each dictation.
     pub language: String,
     /// Input device id from cpal, or empty for the system default.
@@ -48,8 +46,6 @@ pub struct Settings {
     pub show_tray_icon: bool,
     pub dictionary: Vec<DictionaryEntry>,
     pub has_completed_onboarding: bool,
-    /// Set once the app has sent a new user to AI Model, so it only happens once.
-    pub has_shown_model_prompt: bool,
 }
 
 impl Default for Settings {
@@ -58,7 +54,6 @@ impl Default for Settings {
             theme: Theme::System,
             hotkey: crate::platform::DEFAULT_HOTKEY.to_string(),
             recording_mode: RecordingMode::Hold,
-            selected_model: String::new(),
             language: "auto".to_string(),
             input_device: String::new(),
             restore_clipboard: true,
@@ -66,7 +61,6 @@ impl Default for Settings {
             show_tray_icon: true,
             dictionary: Vec::new(),
             has_completed_onboarding: false,
-            has_shown_model_prompt: false,
         }
     }
 }
@@ -152,7 +146,6 @@ mod tests {
         let (store, dir) = temp_store();
         let mut settings = Settings {
             recording_mode: RecordingMode::Toggle,
-            selected_model: "large-v3-turbo-q5".into(),
             ..Settings::default()
         };
         store.save(&settings).unwrap();
@@ -162,7 +155,6 @@ mod tests {
         let loaded = store.load();
         assert_eq!(loaded.theme, Theme::Dark);
         assert_eq!(loaded.recording_mode, RecordingMode::Toggle);
-        assert_eq!(loaded.selected_model, "large-v3-turbo-q5");
         assert!(!dir.join("config/settings.json.tmp").exists());
         fs::remove_dir_all(dir).unwrap();
     }
@@ -190,7 +182,6 @@ mod tests {
             "theme",
             "hotkey",
             "recordingMode",
-            "selectedModel",
             "language",
             "inputDevice",
             "restoreClipboard",
@@ -198,7 +189,6 @@ mod tests {
             "showTrayIcon",
             "dictionary",
             "hasCompletedOnboarding",
-            "hasShownModelPrompt",
         ] {
             assert!(value.get(key).is_some(), "missing {key}");
         }

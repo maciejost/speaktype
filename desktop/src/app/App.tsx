@@ -1,18 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useTauriEvent } from "@/lib/useTauriEvent";
 import { NAV } from "./routes";
 import { useApplyTheme } from "@/lib/theme";
 import { DictionaryScreen } from "@/screens/dictionary/DictionaryScreen";
 import { HistoryScreen } from "@/screens/history/HistoryScreen";
-import { ModelsScreen } from "@/screens/models/ModelsScreen";
 import { OnboardingScreen } from "@/screens/onboarding/OnboardingScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
 import type { Route } from "./routes";
 import { Sidebar } from "./Sidebar";
 
 export function App() {
-  const { settings, models, updateSettings } = useStore();
+  const { settings } = useStore();
   const [route, setRoute] = useState<Route>("history");
   // The menu bar panel can open a specific screen.
   useTauriEvent<string>("navigate", ({ payload }) => {
@@ -20,13 +19,6 @@ export function App() {
   });
   useApplyTheme(settings.theme);
 
-  // First launch without a model: start on AI Model, once.
-  useEffect(() => {
-    if (!settings.hasShownModelPrompt && !models.some((m) => m.downloaded) && models.length > 0) {
-      setRoute("models");
-      updateSettings({ hasShownModelPrompt: true });
-    }
-  }, [settings.hasShownModelPrompt, models, updateSettings]);
 
   if (!settings.hasCompletedOnboarding) {
     return <OnboardingScreen />;
@@ -38,7 +30,6 @@ export function App() {
       <main key={route} className="h-full min-w-0 flex-1 animate-fade-in bg-app">
         {route === "history" && <HistoryScreen />}
         {route === "dictionary" && <DictionaryScreen />}
-        {route === "models" && <ModelsScreen />}
         {route === "settings" && <SettingsScreen />}
       </main>
     </div>

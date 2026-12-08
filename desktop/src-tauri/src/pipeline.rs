@@ -23,7 +23,7 @@ impl Error {
     /// Short message for the pill and the UI.
     pub fn message(&self) -> &'static str {
         match self {
-            Error::NoModel => "No model selected",
+            Error::NoModel => "Speech model missing",
             Error::ModelLoad(_) => "Model load failed",
             Error::Transcribe(_) => "Transcription failed",
             Error::NoSpeech => "No speech detected",
@@ -63,14 +63,14 @@ pub fn run(
 ) -> Result<HistoryItem, Error> {
     let state = app.state::<AppState>();
     let settings = state.settings();
-    let model = models::find(&settings.selected_model)
-        .filter(|m| state.models.is_downloaded(m.id))
-        .ok_or(Error::NoModel)?;
+    if !state.model_path.is_file() {
+        return Err(Error::NoModel);
+    }
 
     let mut engine = lock_engine(&state, &on_warming);
-    if engine.loaded_model() != Some(model.id) {
+    if !engine.is_loaded() {
         on_warming(true);
-        let loaded = state.load_model(app, &mut engine, model);
+        let loaded = state.load_model(&mut engine);
         on_warming(false);
         loaded.map_err(Error::ModelLoad)?;
     }
@@ -88,7 +88,7 @@ pub fn run(
     let added = state
         .history
         .lock_unpoisoned()
-        .add(&text, duration_secs, model.name);
+        .add(&text, duration_secs, models::NAME);
     let _ = app.emit("history-changed", ());
 
     // Saving is best effort: the text is still returned if the disk write failed.
@@ -105,7 +105,7 @@ pub fn run(
         word_count: text.split_whitespace().count(),
         transcript: text,
         duration_secs,
-        model: model.name.into(),
+        model: models::NAME.into(),
     }))
 }
 
@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn errors_show_their_detail_when_they_have_one() {
-        assert_eq!(Error::NoModel.to_string(), "No model selected");
+        assert_eq!(Error::NoModel.to_string(), "Speech model missing");
         assert_eq!(Error::NoSpeech.to_string(), "No speech detected");
         assert_eq!(
             Error::ModelLoad("file is corrupt".into()).to_string(),

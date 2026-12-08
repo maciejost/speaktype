@@ -4,7 +4,3 @@ export const LANGUAGES: [code: string, name: string][] = [
   ["no", "Norwegian"],
   ["en", "English"],
 ];
-
-export function languageName(code: string) {
-  return LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
-}

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errorMessage, type DownloadProgress, type ModelStatus, type Settings, type Status } from "./api";
+import { api, errorMessage, type Settings, type Status } from "./api";
 import { StartupScreen } from "@/components/StartupScreen";
 import { useTauriEvent } from "./useTauriEvent";
 
@@ -8,14 +8,8 @@ interface AppStore {
   status: Status;
   /** The hotkey that starts dictation right now, which can differ from the saved one. */
   activeHotkey: string;
-  models: ModelStatus[];
-  progress: Record<string, DownloadProgress>;
-  downloadErrors: Record<string, string>;
-  /** Downloads a model, or with `accelerator` its Neural Engine files; errors are kept in `downloadErrors`. */
-  downloadModel: (id: string, accelerator?: boolean) => Promise<void>;
   /** Saves a partial change. Rejects with the backend's message on failure. */
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
-  refreshModels: () => Promise<void>;
   refreshStatus: () => Promise<void>;
 }
 
@@ -34,13 +28,9 @@ export function useStore() {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>();
   const [status, setStatus] = useState<Status>();
-  const [models, setModels] = useState<ModelStatus[]>([]);
-  const [progress, setProgress] = useState<Record<string, DownloadProgress>>({});
-  const [downloadErrors, setDownloadErrors] = useState<Record<string, string>>({});
 
   const [startupError, setStartupError] = useState<string>();
 
-  const refreshModels = useCallback(async () => setModels(await api.listModels()), []);
   const refreshStatus = useCallback(async () => setStatus(await api.getStatus()), []);
   const refreshSettings = useCallback(async () => setSettings(await api.getSettings()), []);
 
@@ -51,14 +41,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStartupError(undefined);
     for (let attempt = 1; ; attempt++) {
       try {
-        const [settings, status, models] = await Promise.all([
-          api.getSettings(),
-          api.getStatus(),
-          api.listModels(),
-        ]);
+        const [settings, status] = await Promise.all([api.getSettings(), api.getStatus()]);
         setSettings(settings);
         setStatus(status);
-        setModels(models);
         return;
       } catch (error) {
         if (attempt >= STARTUP_ATTEMPTS) return setStartupError(errorMessage(error));
@@ -78,10 +63,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("focus", onFocus);
   }, [refreshStatus]);
 
-  useTauriEvent<DownloadProgress>("model-progress", ({ payload }) =>
-    setProgress((p) => ({ ...p, [payload.id]: payload })),
-  );
-  useTauriEvent("models-changed", () => refreshModels());
   useTauriEvent("settings-changed", () => {
     refreshSettings();
     refreshStatus();
@@ -104,18 +85,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [settings, refreshStatus],
   );
 
-  const downloadModel = useCallback(async (id: string, accelerator?: boolean) => {
-    setDownloadErrors(({ [id]: _, ...rest }) => rest);
-    try {
-      await api.downloadModel(id, accelerator);
-    } catch (error) {
-      const message = errorMessage(error);
-      if (!message.includes("cancelled")) setDownloadErrors((e) => ({ ...e, [id]: message }));
-    } finally {
-      setProgress(({ [id]: _, ...rest }) => rest);
-    }
-  }, []);
-
   const value = useMemo(
     () =>
       settings && status
@@ -123,16 +92,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             settings,
             status,
             activeHotkey: status.activeHotkey ?? settings.hotkey,
-            models,
-            progress,
-            downloadErrors,
-            downloadModel,
             updateSettings,
-            refreshModels,
             refreshStatus,
           }
         : null,
-    [settings, status, models, progress, downloadErrors, downloadModel, updateSettings, refreshModels, refreshStatus],
+    [settings, status, updateSettings, refreshStatus],
   );
 
   if (!value) return <StartupScreen error={startupError} onRetry={start} />;

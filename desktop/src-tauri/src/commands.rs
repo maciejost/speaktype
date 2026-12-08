@@ -6,7 +6,7 @@
 //! blocking thread pool so it doesn't hold up other commands.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
@@ -14,7 +14,6 @@ use crate::{
     audio::{self, InputDevice},
     dictation::Event,
     history::HistoryItem,
-    models::ModelStatus,
     platform::{self, Permission, PermissionKind},
     settings::Settings,
     tray,
@@ -79,9 +78,6 @@ pub async fn save_settings(
     if hotkey_changed {
         *state.hotkey_error.lock_unpoisoned() = None;
     }
-    if settings.selected_model != previous.selected_model {
-        state.warm_up(&app, &settings.selected_model);
-    }
     if settings.show_tray_icon != previous.show_tray_icon
         && let Some(tray) = app.tray_by_id(tray::TRAY_ID)
     {
@@ -95,98 +91,6 @@ pub async fn save_settings(
 #[tauri::command]
 pub async fn list_input_devices() -> CommandResult<Vec<InputDevice>> {
     Ok(audio::list_input_devices())
-}
-
-// ---- Models ----
-
-#[tauri::command]
-pub async fn list_models(state: State<'_, AppState>) -> CommandResult<Vec<ModelStatus>> {
-    Ok(state.models.statuses())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EngineStatus {
-    loaded: Option<String>,
-    loading: Option<String>,
-}
-
-#[tauri::command]
-pub async fn get_engine_status(state: State<'_, AppState>) -> CommandResult<EngineStatus> {
-    let loading = state.engine_loading.lock_unpoisoned().clone();
-    // While a model loads the engine is locked, and nothing is usable yet anyway.
-    let loaded = state
-        .engine
-        .try_lock_unpoisoned()
-        .and_then(|engine| engine.loaded_model().map(str::to_string));
-    Ok(EngineStatus { loaded, loading })
-}
-
-#[tauri::command]
-pub async fn download_model(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-    accelerator: Option<bool>,
-) -> CommandResult<()> {
-    let _ = app.emit("models-changed", ());
-    let result = state
-        .models
-        .download(&id, accelerator, |progress| {
-            let _ = app.emit("model-progress", progress);
-        })
-        .await;
-    let _ = app.emit("models-changed", ());
-    result?;
-
-    // The first downloaded model becomes the selected one.
-    let mut settings = state.settings();
-    if settings.selected_model.is_empty() {
-        settings.selected_model = id.clone();
-        state.replace_settings(settings)?;
-        let _ = app.emit("settings-changed", ());
-    }
-    if state.settings().selected_model == id {
-        state.warm_up(&app, &id);
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn cancel_download(state: State<'_, AppState>, id: String) -> CommandResult<()> {
-    state.models.cancel(&id);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn delete_model(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> CommandResult<()> {
-    // Waits for any transcription using the model to finish.
-    let unload_app = app.clone();
-    let unload_id = id.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = unload_app.state::<AppState>();
-        let mut engine = state.engine.lock_unpoisoned();
-        if engine.loaded_model() == Some(unload_id.as_str()) {
-            engine.unload();
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-    state.models.delete(&id)?;
-    let mut settings = state.settings();
-    // A bundled model stays installed; only its encoder went.
-    if settings.selected_model == id && !state.models.is_downloaded(&id) {
-        settings.selected_model.clear();
-        state.replace_settings(settings)?;
-        let _ = app.emit("settings-changed", ());
-    }
-    let _ = app.emit("models-changed", ());
-    let _ = app.emit("engine-changed", ());
-    Ok(())
 }
 
 // ---- History ----

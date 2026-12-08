@@ -62,7 +62,7 @@
       "entitlements": "bundle/macos/Entitlements.plist"
     },
     "resources": {
-      "resources/ggml-large-v3-turbo-q5_0.bin": "models/ggml-large-v3-turbo-q5_0.bin"
+      "resources/models/**/*": "models/"
     }
   }
 }

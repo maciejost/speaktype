@@ -1,11 +1,8 @@
 //! macOS specifics: Fn and other single-modifier hotkeys through an event tap,
-//! permission checks and prompts, the paste shortcut, window chrome, and the
-//! Neural Engine for Whisper.
+//! permission checks and prompts, the paste shortcut and window chrome.
 
 mod hotkey;
 mod permissions;
-
-use std::{path::Path, process::Command};
 
 use enigo::{Direction, Enigo, Key, Keyboard};
 use serde::{Deserialize, Serialize};
@@ -34,24 +31,6 @@ const KEYCODE_V: u32 = 0x09;
 pub fn send_paste_shortcut(enigo: Option<&mut Enigo>) -> Result<(), String> {
     let enigo = enigo.ok_or("Keyboard simulation is unavailable")?;
     press_combo(enigo, &[Key::Meta], Key::Other(KEYCODE_V))
-}
-
-/// Whisper models get a CoreML encoder so they run on the Neural Engine.
-pub const NEURAL_ENGINE: bool = true;
-
-/// Unzips with `ditto`, which ships with macOS and keeps bundle metadata intact.
-pub fn extract_zip(zip: &Path, dest: &Path) -> Result<(), String> {
-    let status = Command::new("/usr/bin/ditto")
-        .args(["-x", "-k"])
-        .arg(zip)
-        .arg(dest)
-        .status()
-        .map_err(|e| format!("Couldn't run ditto: {e}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("ditto exited with {status}"))
-    }
 }
 
 /// Hides the title bar and lets content run under the traffic lights.

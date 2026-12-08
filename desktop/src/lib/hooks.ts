@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
-  type EngineStatus,
   type HistoryItem,
   type Permission,
 } from "./api";
@@ -18,16 +17,6 @@ export function useHistory() {
   useTauriEvent("history-changed", () => refresh());
 
   return { items, refresh };
-}
-
-export function useEngineStatus() {
-  const [status, setStatus] = useState<EngineStatus>({ loaded: null, loading: null });
-  const refresh = useCallback(async () => setStatus(await api.getEngineStatus()), []);
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-  useTauriEvent("engine-changed", () => refresh());
-  return status;
 }
 
 /** Permission state, re-checked every second while mounted since users grant it in System Settings. */

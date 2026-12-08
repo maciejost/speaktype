@@ -12,7 +12,10 @@ mod settings;
 mod text;
 mod tray;
 
-use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, TryLockError};
+use std::{
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, PoisonError, RwLock, TryLockError},
+};
 
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
@@ -20,7 +23,6 @@ use crate::{
     dictation::{Controller, Event},
     engine::Engine,
     history::History,
-    models::{ModelInfo, ModelStore},
     settings::{Settings, SettingsStore},
 };
 
@@ -50,11 +52,10 @@ impl<T> LockExt<T> for Mutex<T> {
 pub(crate) struct AppState {
     settings: RwLock<Settings>,
     settings_store: SettingsStore,
-    pub models: ModelStore,
+    /// The speech model inside the app.
+    pub model_path: PathBuf,
     /// Held for the whole of a model load or transcription.
     pub engine: Mutex<Engine>,
-    /// The model currently being loaded into memory, if any.
-    pub engine_loading: Mutex<Option<String>>,
     pub history: Mutex<History>,
     pub controller: Controller,
     /// Set when the saved hotkey couldn't be registered at launch.
@@ -78,44 +79,25 @@ impl AppState {
         Ok(())
     }
 
-    /// Loads `model` into `engine`, telling the UI while it happens.
-    pub fn load_model(
-        &self,
-        app: &AppHandle,
-        engine: &mut Engine,
-        model: &ModelInfo,
-    ) -> Result<(), String> {
-        if engine.loaded_model() == Some(model.id) {
-            return Ok(());
-        }
-        *self.engine_loading.lock_unpoisoned() = Some(model.id.to_string());
-        let _ = app.emit("engine-changed", ());
-        let result = engine.load(model, &self.models.path(model));
-        *self.engine_loading.lock_unpoisoned() = None;
-        let _ = app.emit("engine-changed", ());
-        result
+    /// Loads the model into `engine` unless it's already there.
+    pub fn load_model(&self, engine: &mut Engine) -> Result<(), String> {
+        engine.load(&self.model_path)
     }
 
-    /// Loads a downloaded model in the background so the first dictation is fast.
-    pub fn warm_up(&self, app: &AppHandle, id: &str) {
-        let Some(model) = models::find(id) else {
-            return;
-        };
-        if !self.models.is_downloaded(id) {
-            return;
-        }
+    /// Loads the model in the background so the first dictation is fast.
+    pub fn warm_up(&self, app: &AppHandle) {
         let app = app.clone();
         let spawned = std::thread::Builder::new()
             .name("warm-up".into())
             .spawn(move || {
                 let state = app.state::<AppState>();
                 let mut engine = state.engine.lock_unpoisoned();
-                if let Err(e) = state.load_model(&app, &mut engine, model) {
-                    eprintln!("[models] warm-up failed: {e}");
+                if let Err(e) = state.load_model(&mut engine) {
+                    eprintln!("[model] warm-up failed: {e}");
                 }
             });
         if let Err(e) = spawned {
-            eprintln!("[models] couldn't start warm-up: {e}");
+            eprintln!("[model] couldn't start warm-up: {e}");
         }
     }
 }
@@ -159,30 +141,18 @@ pub fn run() {
         .setup(|app| {
             engine::silence_logs();
             let settings_store = SettingsStore::new(app.path().app_config_dir()?);
-            let mut settings = settings_store.load();
+            let settings = settings_store.load();
             let data_dir = app.path().app_data_dir()?;
             let history = History::load(&data_dir);
             let show_tray_icon = settings.show_tray_icon;
 
-            let bundled_dir = app.path().resource_dir().ok().map(|dir| dir.join("models"));
-            let model_store = ModelStore::new(data_dir.join("models"), bundled_dir);
-            model_store.link_bundled();
-            // With the model shipped in the app, there's no download to select it.
-            if !model_store.is_downloaded(&settings.selected_model)
-                && let Some(model) = models::CATALOG.iter().find(|m| model_store.is_downloaded(m.id))
-            {
-                settings.selected_model = model.id.to_string();
-                if let Err(e) = settings_store.save(&settings) {
-                    eprintln!("[settings] {e}");
-                }
-            }
+            let model_path = models::path(&app.path().resource_dir()?);
 
             app.manage(AppState {
                 settings: RwLock::new(settings),
                 settings_store,
-                models: model_store,
+                model_path,
                 engine: Mutex::default(),
-                engine_loading: Mutex::new(None),
                 history: Mutex::new(history),
                 controller: Controller::spawn(app.handle().clone())?,
                 hotkey_error: Mutex::new(None),
@@ -208,7 +178,7 @@ pub fn run() {
                         *state.hotkey_error.lock_unpoisoned() = Some(e);
                     }
                     state.controller.send(Event::RefreshPill);
-                    state.warm_up(&handle, &settings.selected_model);
+                    state.warm_up(&handle);
                     watch_simulated_input(&handle);
                 })?;
 
@@ -227,11 +197,6 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::list_input_devices,
-            commands::list_models,
-            commands::get_engine_status,
-            commands::download_model,
-            commands::cancel_download,
-            commands::delete_model,
             commands::get_history,
             commands::delete_history_item,
             commands::clear_history,

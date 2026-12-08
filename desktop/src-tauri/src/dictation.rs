@@ -364,11 +364,8 @@ impl Session {
 
     fn start(&mut self, by_hotkey: bool) {
         let settings = self.state().settings();
-        if settings.selected_model.is_empty() {
-            return self.flash("No model selected", ERROR_MESSAGE);
-        }
-        if !self.state().models.is_downloaded(&settings.selected_model) {
-            return self.flash("Model not downloaded", ERROR_MESSAGE);
+        if !self.state().model_path.is_file() {
+            return self.flash("Speech model missing", ERROR_MESSAGE);
         }
 
         let app = self.app.clone();
@@ -386,7 +383,7 @@ impl Session {
                 self.show(PillState::Recording { started_at_ms });
                 self.broadcast(DictationState::Recording);
                 // Load the model while the user speaks, so it's ready on release.
-                self.state().warm_up(&self.app, &settings.selected_model);
+                self.state().warm_up(&self.app);
             }
             Err(e) => {
                 eprintln!("[dictation] {e}");
