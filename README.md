@@ -11,6 +11,8 @@ Appen virker **uten tilgang til tilgjengelighet** (Accessibility), som ofte er s
 
 BM Speak sjekker dette selv. Får appen tilgjengelighet senere, bytter den tilbake til fn og automatisk innliming uten omstart.
 
+Under Innstillinger kan du i tillegg velge en **ekstra hurtigtast** som virker likt, for eksempel en ledig tast som F18 på et eksternt tastatur. Den virker også uten tilgjengelighet.
+
 Appen har tre faner: **Historikk**, **Ordbok** og **Innstillinger**, i et smalt vindu.
 
 ## Modell og språk

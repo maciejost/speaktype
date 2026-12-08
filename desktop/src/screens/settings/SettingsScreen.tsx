@@ -8,6 +8,7 @@ import {
   Monitor,
   Moon,
   PanelBottom,
+  Plus,
   RotateCw,
   Shield,
   Sun,
@@ -15,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ExtraHotkeyPicker } from "@/components/settings/ExtraHotkeyPicker";
 import { HotkeyPicker } from "@/components/settings/HotkeyPicker";
 import { PermissionList } from "@/components/PermissionList";
 import {
@@ -97,6 +99,15 @@ function GeneralTab() {
           stacked
         >
           <HotkeyPicker />
+        </SettingRow>
+        <SettingRow
+          icon={Plus}
+          tone="neutral"
+          label="Ekstra hurtigtast"
+          description="Valgfri. Virker likt, for eksempel en ledig tast som F18 på et eksternt tastatur."
+          stacked
+        >
+          <ExtraHotkeyPicker />
         </SettingRow>
         <SettingRow
           icon={Hand}

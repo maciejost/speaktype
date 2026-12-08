@@ -16,6 +16,8 @@ export interface DictionaryEntry {
 export interface Settings {
   theme: Theme;
   hotkey: string;
+  /** A second shortcut that works like `hotkey`, or empty. */
+  extraHotkey: string;
   recordingMode: RecordingMode;
   language: string;
   inputDevice: string;
