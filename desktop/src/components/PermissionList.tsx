@@ -6,7 +6,11 @@ import { usePermissions } from "@/lib/hooks";
 
 const COPY: Record<PermissionKind, { icon: LucideIcon; title: string; description: string }> = {
   microphone: { icon: Mic, title: "Microphone", description: "To hear and transcribe your voice." },
-  accessibility: { icon: Hand, title: "Accessibility", description: "To paste transcribed text into any app." },
+  accessibility: {
+    icon: Hand,
+    title: "Accessibility (optional)",
+    description: "Pastes for you and enables the fn key. Without it, text is copied and you press ⌘V.",
+  },
 };
 
 async function allow(kind: PermissionKind) {
@@ -20,7 +24,7 @@ async function allow(kind: PermissionKind) {
   }, 800);
 }
 
-/** The OS permissions SpeakType needs, with a way to grant each. Re-checks every second. */
+/** The permissions SpeakType uses, with a way to grant each. Re-checks every second. */
 export function PermissionList({ onChange }: { onChange?: (allGranted: boolean) => void }) {
   const permissions = usePermissions();
   const allGranted = permissions?.every((p) => p.granted);

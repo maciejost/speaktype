@@ -4,16 +4,13 @@ import {
   Command,
   Globe,
   Hand,
-  Import,
   Keyboard,
   Mic,
   Monitor,
   Moon,
   PanelBottom,
-  RefreshCw,
   RotateCw,
   Shield,
-
   Sparkles,
   Sun,
   Wand2,
@@ -23,7 +20,6 @@ import { useCallback, useEffect, useState } from "react";
 import { HotkeyPicker } from "@/components/settings/HotkeyPicker";
 import { PillPositionPicker } from "@/components/settings/PillPositionPicker";
 import { PermissionList } from "@/components/PermissionList";
-import { UpdateDialog } from "@/components/UpdateDialog";
 import {
   Badge,
   Button,
@@ -39,29 +35,26 @@ import {
   useToast,
   type SelectOption,
 } from "@/components/ui";
-import { api, errorMessage, type InputDevice, type LegacyStatus, type Settings, type UpdateInfo } from "@/lib/api";
+import { api, errorMessage, type InputDevice, type Settings } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { describeImport } from "@/lib/format";
-
 import { LANGUAGES, languageName } from "@/lib/languages";
 import { useStore } from "@/lib/store";
 
 type Tab = "general" | "audio" | "permissions";
 
+const TABS: { value: Tab; label: string; icon: LucideIcon }[] = [
+  { value: "general", label: "General", icon: Command },
+  { value: "audio", label: "Audio", icon: Mic },
+  { value: "permissions", label: "Permissions", icon: Shield },
+];
+
 export function SettingsScreen() {
-  const { status } = useStore();
   const [tab, setTab] = useState<Tab>("general");
-  const tabs: { value: Tab; label: string; icon: LucideIcon }[] = [
-    { value: "general", label: "General", icon: Command },
-    { value: "audio", label: "Audio", icon: Mic },
-  ];
-  // Only macOS has per-app permissions to manage.
-  if (status.os === "macos") tabs.push({ value: "permissions", label: "Permissions", icon: Shield });
 
   return (
     <Page>
       <PageHeader title="Settings" />
-      <SegmentedControl value={tab} options={tabs} onChange={setTab} className="mb-8 w-[360px]" />
+      <SegmentedControl value={tab} options={TABS} onChange={setTab} className="mb-8 w-[360px]" />
       {tab === "general" && <GeneralTab />}
       {tab === "audio" && <AudioTab />}
       {tab === "permissions" && <PermissionsTab />}
@@ -80,9 +73,8 @@ function useSave() {
 }
 
 function GeneralTab() {
-  const { settings, status } = useStore();
+  const { settings } = useStore();
   const save = useSave();
-  const isMac = status.os === "macos";
 
   return (
     <>
@@ -105,7 +97,7 @@ function GeneralTab() {
           icon={Keyboard}
           tone="neutral"
           label="Dictation hotkey"
-          description={isMac ? "Works in every app. Fn is the easiest to reach." : "Works in every app. Click to record a new one."}
+          description="Works in every app. Fn is the easiest to reach."
         >
           <HotkeyPicker />
         </SettingRow>
@@ -135,7 +127,7 @@ function GeneralTab() {
         <SettingRow
           icon={Command}
           tone="neutral"
-          label={isMac ? "Show menu bar icon" : "Show tray icon"}
+          label="Show menu bar icon"
           description="Quick access to dictation and SpeakType's window."
         >
           <Switch checked={settings.showTrayIcon} onChange={(showTrayIcon) => save({ showTrayIcon })} />
@@ -198,8 +190,6 @@ function GeneralTab() {
       </Section>
 
       <LanguageSection />
-      <UpdatesSection />
-      <ImportSection />
     </>
   );
 }
@@ -243,85 +233,6 @@ function LanguageSection() {
       <div className="px-5 py-3.5 type-small text-ink-muted">
         For languages other than English, use a multilingual model. English-only models can only write English.
       </div>
-    </Section>
-  );
-}
-
-function UpdatesSection() {
-  const { settings, status } = useStore();
-  const save = useSave();
-  const toast = useToast();
-  const [checking, setChecking] = useState(false);
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
-
-  const check = async () => {
-    setChecking(true);
-    try {
-      const info = await api.checkForUpdate();
-      if (info.available) setUpdate(info);
-      else toast(`You're up to date. SpeakType ${info.currentVersion} is the latest version.`);
-    } catch (error) {
-      toast(errorMessage(error), "error");
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  return (
-    <Section title="Updates" description={`SpeakType ${status.version}`}>
-      <SettingRow icon={RefreshCw} label="Check for updates automatically" description="Once a day, in the background.">
-        <Switch checked={settings.autoUpdate} onChange={(autoUpdate) => save({ autoUpdate })} />
-      </SettingRow>
-      <div className="px-5 py-4">
-        <Button icon={RotateCw} loading={checking} onClick={check}>
-          {checking ? "Checking…" : "Check for updates"}
-        </Button>
-      </div>
-      <UpdateDialog update={update} onClose={() => setUpdate(null)} />
-    </Section>
-  );
-}
-
-/** Only shown when SpeakType 1's data is on this computer. */
-function ImportSection() {
-  const toast = useToast();
-  const [available, setAvailable] = useState<LegacyStatus["available"]>(null);
-  const [importing, setImporting] = useState(false);
-
-  useEffect(() => {
-    api
-      .getLegacyStatus()
-      .then((status) => setAvailable(status.available))
-      .catch(() => {});
-  }, []);
-
-  if (!available) return null;
-
-  const run = async () => {
-    setImporting(true);
-    try {
-      const result = await api.importLegacy();
-      const what = describeImport(result);
-      toast(what ? `Imported ${what} from SpeakType 1.` : "Everything from SpeakType 1 is already here.");
-    } catch (error) {
-      toast(errorMessage(error), "error");
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  return (
-    <Section title="SpeakType 1">
-      <SettingRow
-        icon={Import}
-        tone="neutral"
-        label="Import from SpeakType 1"
-        description={`Found ${describeImport(available)} on this computer. Anything already here is skipped.`}
-      >
-        <Button loading={importing} onClick={run}>
-          Import
-        </Button>
-      </SettingRow>
     </Section>
   );
 }
@@ -409,7 +320,9 @@ function PermissionsTab() {
     <>
       <div className="mb-3 px-1">
         <h2 className="type-section">App permissions</h2>
-        <p className="mt-0.5 type-small text-ink-secondary">SpeakType needs both to dictate into other apps.</p>
+        <p className="mt-0.5 type-small text-ink-secondary">
+          The microphone is required. Accessibility is optional: without it, text is copied for you to paste with ⌘V.
+        </p>
       </div>
       <PermissionList />
     </>

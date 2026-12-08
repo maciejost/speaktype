@@ -21,7 +21,7 @@ import { useStore } from "@/lib/store";
 import { groupHistory } from "./groupHistory";
 
 export function HistoryScreen() {
-  const { settings, status } = useStore();
+  const { settings, activeHotkey } = useStore();
   const { items } = useHistory();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -32,7 +32,6 @@ export function HistoryScreen() {
   const groups = useMemo(() => groupHistory(items ?? [], query), [items, query]);
 
   const run = (action: Promise<unknown>) => action.catch((e) => toast(errorMessage(e), "error"));
-  const revealLabel = status.os === "macos" ? "Show in Finder" : status.os === "windows" ? "Show in Explorer" : "Show in folder";
 
   return (
     <Page>
@@ -56,7 +55,7 @@ export function HistoryScreen() {
             title="No transcriptions yet"
             description={
               <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                {settings.recordingMode === "hold" ? "Hold" : "Press"} <Hotkey value={settings.hotkey} /> in any app
+                {settings.recordingMode === "hold" ? "Hold" : "Press"} <Hotkey value={activeHotkey} /> in any app
                 and start talking.
               </span>
             }
@@ -89,7 +88,6 @@ export function HistoryScreen() {
                       onToggle={() => setExpanded((id) => (id === item.id ? null : item.id))}
                       onDelete={() => setDeleting(item)}
                       onReveal={() => run(api.revealHistoryAudio(item.id))}
-                      revealLabel={revealLabel}
                     />
                   ))}
                 </div>
@@ -129,14 +127,12 @@ function HistoryCard({
   onToggle,
   onDelete,
   onReveal,
-  revealLabel,
 }: {
   item: HistoryItem;
   expanded: boolean;
   onToggle: () => void;
   onDelete: () => void;
   onReveal: () => void;
-  revealLabel: string;
 }) {
   const { copy, copiedKey } = useCopy();
   const copied = copiedKey === item.id;
@@ -179,7 +175,7 @@ function HistoryCard({
             </Button>
             {item.audioPath && (
               <Button size="sm" icon={FolderOpen} onClick={onReveal}>
-                {revealLabel}
+                Show in Finder
               </Button>
             )}
             <Button size="sm" variant="danger" icon={Trash2} onClick={onDelete}>

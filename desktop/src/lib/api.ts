@@ -38,23 +38,20 @@ export interface Settings {
   alwaysShowPill: boolean;
   pillPosition: PillPosition;
   showTrayIcon: boolean;
-  autoUpdate: boolean;
   dictionary: DictionaryEntry[];
   hasCompletedOnboarding: boolean;
   hasShownModelPrompt: boolean;
-  /** Set once SpeakType 1's data has been brought over. */
-  hasImportedV1: boolean;
 }
 
-export type OS = "macos" | "windows" | "linux";
-
 export interface Status {
-  os: OS;
   version: string;
-  setupNotes: string[];
   hotkeyError: string | null;
-  /** Single-modifier hotkeys this OS supports, e.g. "Fn". */
+  /** Single-modifier hotkeys, e.g. "Fn". */
   modifierHotkeys: string[];
+  /** The hotkey listened for right now; a regular shortcut while Fn & co. aren't allowed. */
+  activeHotkey: string | null;
+  /** Whether SpeakType may paste and use single-key hotkeys (macOS Accessibility). */
+  canSimulateInput: boolean;
 }
 
 export interface InputDevice {
@@ -143,28 +140,6 @@ export interface Permission {
   granted: boolean;
 }
 
-/** What was brought over from SpeakType 1. */
-export interface ImportSummary {
-  transcripts: number;
-  dictionary: number;
-  settings: boolean;
-}
-
-export interface LegacyStatus {
-  /** SpeakType 1's data on this computer, if there is any. */
-  available: { transcripts: number; dictionary: number } | null;
-  /** What was brought over at first launch. Only reported once. */
-  imported: ImportSummary | null;
-}
-
-export interface UpdateInfo {
-  available: boolean;
-  currentVersion: string;
-  latestVersion: string;
-  notes: string;
-  url: string;
-}
-
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
   getSettings: () => invoke<Settings>("get_settings"),
@@ -192,9 +167,6 @@ export const api = {
   requestPermission: (kind: PermissionKind) => invoke<void>("request_permission", { kind }),
   openPermissionSettings: (kind: PermissionKind) => invoke<void>("open_permission_settings", { kind }),
 
-  checkForUpdate: () => invoke<UpdateInfo>("check_for_update"),
-  getLegacyStatus: () => invoke<LegacyStatus>("get_legacy_status"),
-  importLegacy: () => invoke<ImportSummary>("import_legacy"),
 
   openMainWindow: (route?: string) => invoke<void>("open_main_window", { route }),
   hideTrayPanel: () => invoke<void>("hide_tray_panel"),

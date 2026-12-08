@@ -1,6 +1,4 @@
-export const isMac = navigator.userAgent.includes("Mac");
-
-const MAC_KEY_NAMES: Record<string, string> = {
+const KEY_NAMES: Record<string, string> = {
   Super: "⌘",
   Cmd: "⌘",
   Command: "⌘",
@@ -9,10 +7,6 @@ const MAC_KEY_NAMES: Record<string, string> = {
   Alt: "⌥",
   Option: "⌥",
   Shift: "⇧",
-};
-
-const KEY_NAMES: Record<string, string> = {
-  Super: isMac ? "⌘" : "Win",
   ArrowUp: "↑",
   ArrowDown: "↓",
   ArrowLeft: "←",
@@ -48,7 +42,7 @@ export function hotkeyParts(hotkey: string): string[] {
   return hotkey
     .split("+")
     .filter(Boolean)
-    .map((part) => (isMac && MAC_KEY_NAMES[part]) || KEY_NAMES[part] || part);
+    .map((part) => KEY_NAMES[part] || part);
 }
 
 /** "English only", "25 languages" or "99 languages". */
@@ -108,17 +102,6 @@ export function formatDay(ms: number) {
 /** 1 → "1 transcription", 21 → "21 transcriptions" */
 export function plural(count: number, noun: string) {
   return `${formatNumber(count)} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-/** "21 transcriptions, 3 dictionary words and your settings" */
-export function describeImport(parts: { transcripts: number; dictionary: number; settings?: boolean }) {
-  const items = [
-    parts.transcripts > 0 && plural(parts.transcripts, "transcription"),
-    parts.dictionary > 0 && plural(parts.dictionary, "dictionary word"),
-    parts.settings && "your settings",
-  ].filter((item): item is string => Boolean(item));
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 export function countWords(text: string) {

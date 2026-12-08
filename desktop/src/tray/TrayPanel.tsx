@@ -70,7 +70,7 @@ export function TrayPanel() {
 }
 
 function Header() {
-  const { settings, models } = useStore();
+  const { settings, models, activeHotkey } = useStore();
   const dictation = useDictationState();
   const engine = useEngineStatus();
   const recording = dictation.phase === "recording";
@@ -85,7 +85,7 @@ function Header() {
   else if (engine.loading === model.id) status = { dot: "bg-white/60", label: "Loading model…" };
   else status = { dot: "bg-accent", label: "Ready" };
 
-  const hotkey = hotkeyParts(settings.hotkey).join(" ");
+  const hotkey = hotkeyParts(activeHotkey).join(" ");
   const verb = settings.recordingMode === "hold" ? "hold" : "press";
 
   return (

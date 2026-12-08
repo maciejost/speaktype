@@ -6,6 +6,8 @@ import { useTauriEvent } from "./useTauriEvent";
 interface AppStore {
   settings: Settings;
   status: Status;
+  /** The hotkey that starts dictation right now, which can differ from the saved one. */
+  activeHotkey: string;
   models: ModelStatus[];
   progress: Record<string, DownloadProgress>;
   downloadErrors: Record<string, string>;
@@ -80,7 +82,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setProgress((p) => ({ ...p, [payload.id]: payload })),
   );
   useTauriEvent("models-changed", () => refreshModels());
-  useTauriEvent("settings-changed", () => refreshSettings());
+  useTauriEvent("settings-changed", () => {
+    refreshSettings();
+    refreshStatus();
+  });
+  useTauriEvent("status-changed", () => refreshStatus());
 
   const updateSettings = useCallback(
     async (patch: Partial<Settings>) => {
@@ -116,6 +122,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ? {
             settings,
             status,
+            activeHotkey: status.activeHotkey ?? settings.hotkey,
             models,
             progress,
             downloadErrors,

@@ -25,22 +25,20 @@ export function installBrowserPreview() {
     alwaysShowPill: false,
     pillPosition: "bottomCenter",
     showTrayIcon: true,
-    autoUpdate: true,
     dictionary: [
-      { id: "1", trigger: "my email", replacement: "karan@example.com", isEnabled: true, matchWholeWord: true },
+      { id: "1", trigger: "my email", replacement: "you@example.com", isEnabled: true, matchWholeWord: true },
       { id: "2", trigger: "speak type", replacement: "SpeakType", isEnabled: true, matchWholeWord: true },
       { id: "3", trigger: "um", replacement: "", isEnabled: false, matchWholeWord: false },
     ],
     hasCompletedOnboarding: params.get("onboarding") !== "1",
     hasShownModelPrompt: true,
-    hasImportedV1: false,
   };
 
   const transcripts = [
     "Let's move the design review to Thursday afternoon so the whole team can make it.",
     "Remind me to send the invoice to the client before the end of the week.",
     "The new onboarding flow feels much faster. I think we should ship it behind a flag first and watch the numbers.",
-    "karan@example.com",
+    "you@example.com",
     "Can you pull the latest numbers for the quarterly report and share them in the channel?",
     "Great talk today. Let's follow up next week on the pricing changes.",
   ];
@@ -93,11 +91,11 @@ export function installBrowserPreview() {
       switch (cmd) {
         case "get_status":
           return {
-            os: params.get("os") ?? "macos",
             version: "2.0.0",
-            setupNotes: [],
             hotkeyError: null,
-            modifierHotkeys: params.get("os") && params.get("os") !== "macos" ? [] : ["Fn", "RightCommand", "LeftCommand", "RightOption", "LeftOption", "RightControl", "LeftControl"],
+            activeHotkey: settings.hotkey,
+            canSimulateInput: true,
+            modifierHotkeys: ["Fn", "RightCommand", "LeftCommand", "RightOption", "LeftOption", "RightControl", "LeftControl"],
           };
         case "get_settings":
           return settings;
@@ -132,16 +130,6 @@ export function installBrowserPreview() {
             { kind: "microphone", granted: true },
             { kind: "accessibility", granted: false },
           ];
-        case "get_legacy_status":
-          return {
-            available: { transcripts: 21, dictionary: 3 },
-            // Add ?imported=1 to preview onboarding after an upgrade from SpeakType 1.
-            imported: params.get("imported") ? { transcripts: 21, dictionary: 3, settings: true } : null,
-          };
-        case "import_legacy":
-          return { transcripts: 21, dictionary: 3, settings: false };
-        case "check_for_update":
-          return { available: false, currentVersion: "2.0.0", latestVersion: "2.0.0", notes: "", url: "" };
         default:
           return null;
       }

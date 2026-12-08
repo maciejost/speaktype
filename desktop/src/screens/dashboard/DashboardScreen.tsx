@@ -55,13 +55,12 @@ function greeting(hour: number) {
 
 /** Shows how to dictate, which model is ready, and anything blocking dictation. */
 function ReadinessBar({ onNavigate }: { onNavigate: (route: Route) => void }) {
-  const { settings, status, models } = useStore();
+  const { settings, status, models, activeHotkey } = useStore();
   const engine = useEngineStatus();
   const model = models.find((m) => m.id === settings.selectedModel && m.downloaded);
 
   const notices: { icon: LucideIcon; text: string }[] = [];
   if (status.hotkeyError) notices.push({ icon: TriangleAlert, text: `${status.hotkeyError}. Choose another hotkey in Settings.` });
-  for (const note of status.setupNotes) notices.push({ icon: TriangleAlert, text: note });
 
   return (
     <div className="mb-6 space-y-3">
@@ -82,7 +81,7 @@ function ReadinessBar({ onNavigate }: { onNavigate: (route: Route) => void }) {
         <div className="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-3.5">
           <div className="flex items-center gap-2.5 type-body text-ink-secondary">
             {settings.recordingMode === "hold" ? "Hold" : "Press"}
-            <Hotkey value={settings.hotkey} />
+            <Hotkey value={activeHotkey} />
             to dictate anywhere
           </div>
           <div className="flex-1" />
@@ -284,7 +283,7 @@ function RecentCard({
   now: number;
   onNavigate: (route: Route) => void;
 }) {
-  const { settings } = useStore();
+  const { settings, activeHotkey } = useStore();
   const { copy, copiedKey } = useCopy();
   const playback = usePlayback();
 
@@ -306,7 +305,7 @@ function RecentCard({
           title="No transcriptions yet"
           description={
             <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-              {settings.recordingMode === "hold" ? "Hold" : "Press"} <Hotkey value={settings.hotkey} /> in any app
+              {settings.recordingMode === "hold" ? "Hold" : "Press"} <Hotkey value={activeHotkey} /> in any app
               and start talking.
             </span>
           }

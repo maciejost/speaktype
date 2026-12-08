@@ -1,35 +1,26 @@
 import { ArrowDown, ArrowLeft, ArrowRight, Check, Feather, Lock, Zap, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { PillPreview } from "@/components/brand/PillPreview";
 import { HotkeyPicker } from "@/components/settings/HotkeyPicker";
 import { PermissionList } from "@/components/PermissionList";
 import { Button, Card, IconTile, ProgressBar } from "@/components/ui";
-import { api, type ImportSummary } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { describeImport, formatModelSize } from "@/lib/format";
+import { formatModelSize } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 type Step = "welcome" | "permissions" | "model" | "ready";
+const STEPS: Step[] = ["welcome", "permissions", "model", "ready"];
 
 /** A small multilingual model, so setup doesn't start with a large download. */
 const STARTER_MODEL = "base";
 
 export function OnboardingScreen() {
-  const { status, models, updateSettings } = useStore();
-  const steps: Step[] = ["welcome", ...(status.os === "macos" ? (["permissions"] as Step[]) : []), "model", "ready"];
+  const { models, updateSettings } = useStore();
   const [index, setIndex] = useState(0);
-  // Set when this install brought over data from SpeakType 1.
-  const [imported, setImported] = useState<ImportSummary | null>(null);
-  useEffect(() => {
-    api
-      .getLegacyStatus()
-      .then((status) => setImported(status.imported))
-      .catch(() => {});
-  }, []);
-  const step = steps[index];
+  const step = STEPS[index];
   const back = () => setIndex((i) => Math.max(0, i - 1));
-  const next = () => setIndex((i) => Math.min(steps.length - 1, i + 1));
+  const next = () => setIndex((i) => Math.min(STEPS.length - 1, i + 1));
   const finish = () => updateSettings({ hasCompletedOnboarding: true, hasShownModelPrompt: true });
   // Dictation can't work without a model, so the model step can't be skipped.
   const blocked = step === "model" && !models.some((m) => m.downloaded);
@@ -47,7 +38,7 @@ export function OnboardingScreen() {
 
       <div key={step} className="relative flex flex-1 animate-fade-in flex-col items-center overflow-y-auto px-10">
         <div className="my-auto w-full max-w-[600px] py-8">
-          {step === "welcome" && <Welcome imported={imported} />}
+          {step === "welcome" && <Welcome />}
           {step === "permissions" && <Permissions />}
           {step === "model" && <ModelStep />}
           {step === "ready" && <Ready />}
@@ -63,7 +54,7 @@ export function OnboardingScreen() {
           )}
         </div>
         <div className="flex gap-1.5">
-          {steps.map((s, i) => (
+          {STEPS.map((s, i) => (
             <span
               key={s}
               className={cn(
@@ -106,7 +97,7 @@ function StepHeader({ title, children }: { title: string; children?: ReactNode }
   );
 }
 
-function Welcome({ imported }: { imported: ImportSummary | null }) {
+function Welcome() {
   const features: { icon: LucideIcon; title: string; description: string }[] = [
     { icon: Lock, title: "Private", description: "Your voice never leaves this computer." },
     { icon: Zap, title: "Fast", description: "Speech becomes text in about a second." },
@@ -115,15 +106,9 @@ function Welcome({ imported }: { imported: ImportSummary | null }) {
   return (
     <div className="flex flex-col items-center">
       <PillPreview className="mb-10" />
-      {imported ? (
-        <StepHeader title="Welcome back!">
-          We brought over {describeImport(imported)} from SpeakType 1. A few quick steps and you're dictating again.
-        </StepHeader>
-      ) : (
-        <StepHeader title="Welcome to SpeakType!">
-          Hold a key, speak naturally, and your words appear in whatever app you're using.
-        </StepHeader>
-      )}
+      <StepHeader title="Welcome to SpeakType!">
+        Hold a key, speak naturally, and your words appear in whatever app you're using.
+      </StepHeader>
       <div className="mt-12 grid w-full grid-cols-3 gap-3">
         {features.map(({ icon, title, description }) => (
           <Card key={title} interactive padding="lg" className="flex flex-col items-center text-center">
@@ -141,7 +126,7 @@ function Permissions() {
   return (
     <>
       <StepHeader title="Allow access">
-        SpeakType only listens while you dictate, and types the result where your cursor is.
+        SpeakType only listens while you dictate. Accessibility lets it paste for you; without it, press ⌘V yourself.
       </StepHeader>
       <div className="mt-10">
         <PermissionList />

@@ -1,17 +1,14 @@
 import { LogoMark } from "@/components/brand/LogoMark";
 import { cn } from "@/lib/cn";
-import { useStore } from "@/lib/store";
 import { NAV, type Route } from "./routes";
 
 /** Black in both themes; the one place neon green sits on a large dark surface. */
 export function Sidebar({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
-  const { status } = useStore();
-  // On macOS the window's traffic lights sit over the top of the sidebar.
-  const macChrome = status.os === "macos";
 
   return (
     <nav className="flex h-full w-[232px] shrink-0 flex-col bg-sidebar text-white">
-      <div data-tauri-drag-region className={cn("shrink-0", macChrome ? "h-11" : "h-4")} />
+      {/* The window's traffic lights sit over the top of the sidebar. */}
+      <div data-tauri-drag-region className="h-11 shrink-0" />
 
       <div data-tauri-drag-region className="flex items-center gap-2.5 px-5 pt-1 pb-7">
         <LogoMark className="pointer-events-none size-8 ring-1 ring-white/15 rounded-control" />
@@ -43,22 +40,6 @@ export function Sidebar({ route, onNavigate }: { route: Route; onNavigate: (rout
         })}
       </div>
 
-      <div className="flex-1" />
-
-      {/* Studio wordmark, letters spread across the sidebar's width. */}
-      <a
-        href="https://2048labs.com"
-        target="_blank"
-        rel="noreferrer"
-        aria-label="2048 Labs"
-        className="mx-5 mb-6 flex justify-between border-t border-white/10 pt-5 type-section text-white/25 transition-colors hover:text-white/60"
-      >
-        {"2048 LABS".split("").map((char, i) => (
-          <span key={i} aria-hidden className={char === " " ? "w-2" : undefined}>
-            {char}
-          </span>
-        ))}
-      </a>
     </nav>
   );
 }
