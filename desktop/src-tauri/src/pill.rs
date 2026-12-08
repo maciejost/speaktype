@@ -3,8 +3,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
 
-use crate::settings::PillPosition;
-
 pub const LABEL: &str = "pill";
 
 /// Gap between the pill window and the screen edge, in logical pixels.
@@ -25,7 +23,7 @@ pub enum PillState {
 }
 
 /// Shows the pill in `state`, or hides it when idle unless `always_show` is on.
-pub fn update(app: &AppHandle, state: PillState, position: PillPosition, always_show: bool) {
+pub fn update(app: &AppHandle, state: PillState, always_show: bool) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
@@ -36,7 +34,7 @@ pub fn update(app: &AppHandle, state: PillState, position: PillPosition, always_
     }
     // Only reposition when appearing, so the pill doesn't jump mid-dictation.
     if !window.is_visible().unwrap_or(false) {
-        place(app, position);
+        place(app);
         let _ = window.show();
     }
 }
@@ -51,8 +49,8 @@ pub fn set_interactive(app: &AppHandle, interactive: bool) {
     }
 }
 
-/// Moves the pill to `position` on the monitor under the mouse cursor.
-pub fn place(app: &AppHandle, position: PillPosition) {
+/// Moves the pill to the bottom centre of the monitor under the mouse cursor.
+pub fn place(app: &AppHandle) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
@@ -66,8 +64,7 @@ pub fn place(app: &AppHandle, position: PillPosition) {
     };
     let area = monitor.work_area();
     let inset = (INSET * monitor.scale_factor()).round() as i32;
-    let (x, y) = origin(
-        position,
+    let (x, y) = bottom_center(
         (
             area.position.x,
             area.position.y,
@@ -80,32 +77,14 @@ pub fn place(app: &AppHandle, position: PillPosition) {
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Top-left corner of the pill window within a work area, all in physical pixels
-/// with y growing downwards.
-fn origin(
-    position: PillPosition,
+/// Top-left corner of the pill window, centred at the bottom of a work area,
+/// all in physical pixels with y growing downwards.
+fn bottom_center(
     (area_x, area_y, area_w, area_h): (i32, i32, i32, i32),
     (w, h): (i32, i32),
     inset: i32,
 ) -> (i32, i32) {
-    use PillPosition::*;
-    let left = area_x + inset;
-    let center = area_x + (area_w - w) / 2;
-    let right = area_x + area_w - w - inset;
-    let top = area_y + inset;
-    let middle = area_y + (area_h - h) / 2;
-    let bottom = area_y + area_h - h - inset;
-    match position {
-        TopLeft => (left, top),
-        TopCenter => (center, top),
-        TopRight => (right, top),
-        CenterLeft => (left, middle),
-        Center => (center, middle),
-        CenterRight => (right, middle),
-        BottomLeft => (left, bottom),
-        BottomCenter => (center, bottom),
-        BottomRight => (right, bottom),
-    }
+    (area_x + (area_w - w) / 2, area_y + area_h - h - inset)
 }
 
 #[cfg(test)]
@@ -113,32 +92,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn origins_cover_all_nine_positions() {
+    fn sits_centred_above_the_bottom_edge() {
         // A 1920x1040 work area below a 40px top bar, and a 320x56 pill.
-        let area = (0, 40, 1920, 1040);
-        let size = (320, 56);
-        let cases = [
-            (PillPosition::TopLeft, (8, 48)),
-            (PillPosition::TopCenter, (800, 48)),
-            (PillPosition::TopRight, (1592, 48)),
-            (PillPosition::CenterLeft, (8, 532)),
-            (PillPosition::Center, (800, 532)),
-            (PillPosition::CenterRight, (1592, 532)),
-            (PillPosition::BottomLeft, (8, 1016)),
-            (PillPosition::BottomCenter, (800, 1016)),
-            (PillPosition::BottomRight, (1592, 1016)),
-        ];
-        for (position, expected) in cases {
-            assert_eq!(origin(position, area, size, 8), expected, "{position:?}");
-        }
-    }
-
-    #[test]
-    fn origins_respect_a_secondary_monitor_offset() {
-        let area = (-1280, 200, 1280, 720);
         assert_eq!(
-            origin(PillPosition::TopLeft, area, (320, 56), 16),
-            (-1264, 216)
+            bottom_center((0, 40, 1920, 1040), (320, 56), 8),
+            (800, 1016)
+        );
+        // A secondary monitor to the left.
+        assert_eq!(
+            bottom_center((-1280, 200, 1280, 720), (320, 56), 16),
+            (-800, 848)
         );
     }
 }

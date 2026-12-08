@@ -24,12 +24,6 @@ fn yes() -> bool {
     true
 }
 
-pub struct Options<'a> {
-    pub auto_edit: bool,
-    pub smart_trailing_punctuation: bool,
-    pub dictionary: &'a [DictionaryEntry],
-}
-
 /// Terms developers say that Whisper tends to mangle without a hint.
 const DEVELOPER_TERMS: &str = "Git, GitHub, pull request, commit, merge, rebase, branch, \
     TypeScript, JavaScript, React, Next.js, Node.js, npm, Rust, Cargo, Python, Kotlin, Swift, \
@@ -55,14 +49,10 @@ pub fn vocabulary_prompt(dictionary: &[DictionaryEntry]) -> String {
 }
 
 /// Full pipeline: engine cleanup, then dictionary, then trailing punctuation.
-pub fn process(raw: &str, options: &Options) -> String {
-    let text = normalize_transcription(raw, options.auto_edit);
-    let text = apply_dictionary(&text, options.dictionary);
-    if options.smart_trailing_punctuation {
-        strip_trailing_period(&text)
-    } else {
-        text
-    }
+pub fn process(raw: &str, dictionary: &[DictionaryEntry]) -> String {
+    let text = normalize_transcription(raw);
+    let text = apply_dictionary(&text, dictionary);
+    strip_trailing_period(&text)
 }
 
 /// The patterns below are fixed at compile time and exercised by the tests, so
@@ -120,15 +110,15 @@ static WHITESPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect(
 // A lookahead, `(?=$|[\s,.;:!?])`, would be simplest, but the regex crate
 // doesn't support it. `remove_fillers` checks that boundary by hand instead.
 static FILLER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(^|[\s,.;:!?])(?:uh+|um+|umm+|uhm+|erm+|hmm+)").expect(STATIC_PATTERN)
+    Regex::new(r"(?i)(^|[\s,.;:!?])(?:uh+|um+|umm+|uhm+|erm+|hmm+|øh+m*|eh+m*)")
+        .expect(STATIC_PATTERN)
 });
 
 static SPACE_BEFORE_PUNCTUATION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\s+([,.;:!?])").expect(STATIC_PATTERN));
 
-/// Removes Whisper's placeholder tokens and bracketed noise labels, and
-/// optionally filler words ("Auto Edit").
-pub fn normalize_transcription(text: &str, auto_edit: bool) -> String {
+/// Removes Whisper's placeholder tokens, bracketed noise labels and filler words.
+pub fn normalize_transcription(text: &str) -> String {
     let mut out = text.to_string();
     for re in PLACEHOLDERS.iter() {
         out = re.replace_all(&out, " ").into_owned();
@@ -136,13 +126,11 @@ pub fn normalize_transcription(text: &str, auto_edit: bool) -> String {
     out = NOISE_LABEL.replace_all(&out, " ").into_owned();
     out = WHITESPACE.replace_all(&out, " ").into_owned();
 
-    if auto_edit {
-        out = remove_fillers(&out);
-        out = SPACE_BEFORE_PUNCTUATION
-            .replace_all(&out, "$1")
-            .into_owned();
-        out = WHITESPACE.replace_all(&out, " ").into_owned();
-    }
+    out = remove_fillers(&out);
+    out = SPACE_BEFORE_PUNCTUATION
+        .replace_all(&out, "$1")
+        .into_owned();
+    out = WHITESPACE.replace_all(&out, " ").into_owned();
     out.trim().to_string()
 }
 
@@ -280,15 +268,15 @@ mod tests {
     #[test]
     fn normalization_removes_whisper_placeholders() {
         assert_eq!(
-            normalize_transcription(" [BLANK_AUDIO]  hello   <|nospeech|> [SILENCE] ", false),
+            normalize_transcription(" [BLANK_AUDIO]  hello   <|nospeech|> [SILENCE] "),
             "hello"
         );
         assert_eq!(
-            normalize_transcription("[wind blowing] (heartbeat) answer [S]", false),
+            normalize_transcription("[wind blowing] (heartbeat) answer [S]"),
             "answer"
         );
         assert_eq!(
-            normalize_transcription("[wind] (Loud noise) (indistinct)", false),
+            normalize_transcription("[wind] (Loud noise) (indistinct)"),
             ""
         );
     }
@@ -296,28 +284,31 @@ mod tests {
     #[test]
     fn placeholders_are_case_sensitive_but_noise_labels_are_not() {
         assert_eq!(
-            normalize_transcription("[blank_audio] hi", false),
+            normalize_transcription("[blank_audio] hi"),
             "[blank_audio] hi"
         );
-        assert_eq!(normalize_transcription("[MUSIC] hi (wind)", false), "hi");
+        assert_eq!(normalize_transcription("[MUSIC] hi (wind)"), "hi");
     }
 
     #[test]
     fn auto_edit_removes_fillers() {
-        assert_eq!(normalize_transcription("um um", true), "");
+        assert_eq!(normalize_transcription("um um"), "");
         assert_eq!(
-            normalize_transcription("So, um, I think uhh we should go.", true),
+            normalize_transcription("So, um, I think uhh we should go."),
             "So, I think we should go."
         );
-        assert_eq!(normalize_transcription("Hmm. Okay", true), "Okay");
+        assert_eq!(normalize_transcription("Hmm. Okay"), "Okay");
         // Words that merely start with a filler are left alone.
         assert_eq!(
-            normalize_transcription("umbrella hummus", true),
+            normalize_transcription("umbrella hummus"),
             "umbrella hummus"
         );
-        assert_eq!(normalize_transcription("um, hm er", true), "hm er");
-        // Auto Edit off keeps fillers.
-        assert_eq!(normalize_transcription("um hello", false), "um hello");
+        assert_eq!(normalize_transcription("um, hm er"), "hm er");
+        // Norwegian fillers go too.
+        assert_eq!(
+            normalize_transcription("Så, øh, vi kan ehm deploye."),
+            "Så, vi kan deploye."
+        );
     }
 
     #[test]
@@ -404,16 +395,16 @@ mod tests {
     #[test]
     fn filler_removal_handles_unicode_neighbours() {
         // Accented letters after a filler make it part of a word.
-        assert_eq!(normalize_transcription("umé ummé", true), "umé ummé");
+        assert_eq!(normalize_transcription("umé ummé"), "umé ummé");
         // Multi-byte text around a removed filler survives intact.
         assert_eq!(
-            normalize_transcription("café, um, naïve 日本語 uh", true),
+            normalize_transcription("café, um, naïve 日本語 uh"),
             "café, naïve 日本語"
         );
         // An ellipsis character isn't a boundary, so the filler stays.
-        assert_eq!(normalize_transcription("um… right", true), "um… right");
-        assert_eq!(normalize_transcription("", true), "");
-        assert_eq!(normalize_transcription("   ", true), "");
+        assert_eq!(normalize_transcription("um… right"), "um… right");
+        assert_eq!(normalize_transcription(""), "");
+        assert_eq!(normalize_transcription("   "), "");
     }
 
     #[test]
@@ -436,20 +427,13 @@ mod tests {
     }
 
     #[test]
-    fn process_respects_the_punctuation_toggle() {
-        let on = Options {
-            auto_edit: false,
-            smart_trailing_punctuation: true,
-            dictionary: &[],
-        };
-        let off = Options {
-            auto_edit: false,
-            smart_trailing_punctuation: false,
-            dictionary: &[],
-        };
-        assert_eq!(process("Hello.", &on), "Hello");
-        assert_eq!(process("Hello.", &off), "Hello.");
-        assert_eq!(process("example.com.", &on), "example.com");
+    fn process_cleans_up_and_strips_a_lone_trailing_period() {
+        assert_eq!(process("um Hello.", &[]), "Hello");
+        assert_eq!(process("example.com.", &[]), "example.com");
+        assert_eq!(
+            process("We should ship it today.", &[]),
+            "We should ship it today."
+        );
     }
 
     #[test]

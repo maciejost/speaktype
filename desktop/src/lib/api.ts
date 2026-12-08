@@ -5,17 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 export type Theme = "system" | "light" | "dark";
 export type RecordingMode = "hold" | "toggle";
 
-export type PillPosition =
-  | "topLeft"
-  | "topCenter"
-  | "topRight"
-  | "centerLeft"
-  | "center"
-  | "centerRight"
-  | "bottomLeft"
-  | "bottomCenter"
-  | "bottomRight";
-
 export interface DictionaryEntry {
   id: string;
   trigger: string;
@@ -31,11 +20,8 @@ export interface Settings {
   selectedModel: string;
   language: string;
   inputDevice: string;
-  autoEdit: boolean;
-  smartTrailingPunctuation: boolean;
   restoreClipboard: boolean;
   alwaysShowPill: boolean;
-  pillPosition: PillPosition;
   showTrayIcon: boolean;
   dictionary: DictionaryEntry[];
   hasCompletedOnboarding: boolean;

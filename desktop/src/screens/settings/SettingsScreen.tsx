@@ -1,5 +1,4 @@
 import {
-  BookA,
   ClipboardCheck,
   Command,
   Globe,
@@ -11,14 +10,11 @@ import {
   PanelBottom,
   RotateCw,
   Shield,
-  Sparkles,
   Sun,
-  Wand2,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { HotkeyPicker } from "@/components/settings/HotkeyPicker";
-import { PillPositionPicker } from "@/components/settings/PillPositionPicker";
 import { PermissionList } from "@/components/PermissionList";
 import {
   Badge,
@@ -156,37 +152,6 @@ function GeneralTab() {
         >
           <Switch checked={settings.alwaysShowPill} onChange={(alwaysShowPill) => save({ alwaysShowPill })} />
         </SettingRow>
-        <SettingRow icon={PanelBottom} tone="neutral" label="Recorder position" description="Where the pill appears on your screen.">
-          <PillPositionPicker value={settings.pillPosition} onChange={(pillPosition) => save({ pillPosition })} />
-        </SettingRow>
-      </Section>
-
-      <Section title="Transcript cleanup" description="Light, offline tidying after each dictation.">
-        <SettingRow
-          icon={Wand2}
-          tone="neutral"
-          label="Remove filler words"
-          description="Takes out “um”, “uh” and similar words. The meaning of what you said never changes."
-        >
-          <Switch checked={settings.autoEdit} onChange={(autoEdit) => save({ autoEdit })} />
-        </SettingRow>
-        <SettingRow
-          icon={Sparkles}
-          tone="neutral"
-          label="Smart trailing punctuation"
-          description="When you dictate just an email, link, number or single word, the final period is dropped so it pastes clean. Sentences are left alone."
-        >
-          <Switch
-            checked={settings.smartTrailingPunctuation}
-            onChange={(smartTrailingPunctuation) => save({ smartTrailingPunctuation })}
-          />
-        </SettingRow>
-        <SettingRow
-          icon={BookA}
-          tone="neutral"
-          label="Replacements and snippets"
-          description="Word fixes and spoken snippets (say “my email”, get your address) live in Dictionary."
-        />
       </Section>
 
       <LanguageSection />

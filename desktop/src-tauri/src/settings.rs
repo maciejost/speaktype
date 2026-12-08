@@ -24,20 +24,6 @@ pub enum RecordingMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum PillPosition {
-    TopLeft,
-    TopCenter,
-    TopRight,
-    CenterLeft,
-    Center,
-    CenterRight,
-    BottomLeft,
-    BottomCenter,
-    BottomRight,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub enum Theme {
     System,
     Light,
@@ -57,11 +43,8 @@ pub struct Settings {
     pub language: String,
     /// Input device id from cpal, or empty for the system default.
     pub input_device: String,
-    pub auto_edit: bool,
-    pub smart_trailing_punctuation: bool,
     pub restore_clipboard: bool,
     pub always_show_pill: bool,
-    pub pill_position: PillPosition,
     pub show_tray_icon: bool,
     pub dictionary: Vec<DictionaryEntry>,
     pub has_completed_onboarding: bool,
@@ -78,11 +61,8 @@ impl Default for Settings {
             selected_model: String::new(),
             language: "auto".to_string(),
             input_device: String::new(),
-            auto_edit: false,
-            smart_trailing_punctuation: true,
             restore_clipboard: true,
             always_show_pill: false,
-            pill_position: PillPosition::BottomCenter,
             show_tray_icon: true,
             dictionary: Vec::new(),
             has_completed_onboarding: false,
@@ -163,8 +143,7 @@ mod tests {
         let settings = store.load();
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, "auto");
-        assert_eq!(settings.pill_position, PillPosition::BottomCenter);
-        assert!(settings.smart_trailing_punctuation && settings.restore_clipboard);
+        assert!(settings.restore_clipboard);
         assert!(!dir.exists(), "loading doesn't create anything");
     }
 
@@ -193,13 +172,11 @@ mod tests {
         let json = r#"{
             "theme": "light",
             "recordingMode": "toggle",
-            "pillPosition": "topRight",
             "dictionary": [{"id": "1", "trigger": "speak type", "replacement": "SpeakType"}]
         }"#;
         let settings: Settings = serde_json::from_str(json).unwrap();
         assert_eq!(settings.theme, Theme::Light);
         assert_eq!(settings.recording_mode, RecordingMode::Toggle);
-        assert_eq!(settings.pill_position, PillPosition::TopRight);
         assert_eq!(settings.hotkey, crate::platform::DEFAULT_HOTKEY);
         assert!(settings.show_tray_icon);
         let entry = &settings.dictionary[0];
@@ -216,11 +193,8 @@ mod tests {
             "selectedModel",
             "language",
             "inputDevice",
-            "autoEdit",
-            "smartTrailingPunctuation",
             "restoreClipboard",
             "alwaysShowPill",
-            "pillPosition",
             "showTrayIcon",
             "dictionary",
             "hasCompletedOnboarding",
@@ -228,7 +202,6 @@ mod tests {
         ] {
             assert!(value.get(key).is_some(), "missing {key}");
         }
-        assert_eq!(value["pillPosition"], "bottomCenter");
         assert_eq!(value["recordingMode"], "hold");
     }
 

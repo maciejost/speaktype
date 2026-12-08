@@ -80,14 +80,7 @@ pub fn run(
         .map_err(Error::Transcribe)?;
     drop(engine);
 
-    let text = text::process(
-        &raw,
-        &text::Options {
-            auto_edit: settings.auto_edit,
-            smart_trailing_punctuation: settings.smart_trailing_punctuation,
-            dictionary: &settings.dictionary,
-        },
-    );
+    let text = text::process(&raw, &settings.dictionary);
     if text.is_empty() {
         return Err(Error::NoSpeech);
     }

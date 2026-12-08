@@ -11,6 +11,18 @@ It works **without Accessibility access**, which managed Macs often block:
 
 SpeakType checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart.
 
+## Models and languages
+
+SpeakType transcribes **Norwegian and English**. Under Settings you choose Norwegian, English, or detection, which picks one of the two for each dictation.
+
+| Model | Best for | Download |
+| --- | --- | --- |
+| NB-Whisper Large (compressed) | Norwegian, from the National Library of Norway | 1.0 GB |
+| Whisper Large v3 Turbo (compressed) | Norwegian and English, fast | 547 MB |
+| Parakeet v2 | English, fastest | 631 MB |
+
+Whisper is primed with common developer terms (Git, TypeScript, Kubernetes…) and the words in your Dictionary, so they come out spelled right. Filler words ("um", "øh") are always removed, and a lone trailing period is dropped when you dictate just a word, link or email.
+
 ## Permissions
 
 SpeakType doesn't need any privacy settings changed, admin rights or MDM exceptions:
