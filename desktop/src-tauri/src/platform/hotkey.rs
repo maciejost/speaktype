@@ -18,6 +18,10 @@ use std::{
     time::Duration,
 };
 
+use crate::{
+    LockExt,
+    platform::{HotkeyEvent, HotkeyHandler, frontmost::any_terminal_in_front},
+};
 use core_foundation::{
     base::{CFType, TCFType},
     mach_port::{CFMachPort, CFMachPortInvalidate, CFMachPortRef},
@@ -25,13 +29,6 @@ use core_foundation::{
     propertylist::CFPropertyListRef,
     runloop::{CFRunLoop, kCFRunLoopCommonModes},
     string::{CFString, CFStringRef},
-};
-use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
-use objc2_foundation::NSString;
-
-use crate::{
-    LockExt,
-    platform::{HotkeyEvent, HotkeyHandler},
 };
 
 pub const MODIFIER_HOTKEYS: &[&str] = &[
@@ -322,27 +319,10 @@ unsafe fn handle_event(event_type: u32, event: CGEventRef) -> CGEventRef {
     if is_fn { ptr::null_mut() } else { event }
 }
 
-const TERMINALS: &[&str] = &[
-    "com.apple.Terminal",
-    "com.googlecode.iterm2",
-    "com.mitchellh.ghostty",
-    "io.alacritty",
-    "org.alacritty",
-    "net.kovidgoyal.kitty",
-    "com.github.wez.wezterm",
-    "dev.warp.Warp-Stable",
-    "dev.warp.Warp",
-    "co.zeit.hyper",
-    "org.tabby",
-    "com.microsoft.VSCode",
-    "com.vscodium",
-    "com.todesktop.230313mzl4w4u92",
-];
-
 /// Taps F19 so holding Fn doesn't open the emoji picker, unless a terminal is
 /// in front (it would print the key) or the Globe key isn't set to show emoji.
 fn suppress_emoji_picker() {
-    if frontmost_bundle_id().is_some_and(|id| TERMINALS.contains(&id.as_str())) {
+    if any_terminal_in_front() {
         return;
     }
     if globe_key_usage().is_some_and(|usage| usage != 2) {
@@ -360,23 +340,6 @@ fn suppress_emoji_picker() {
             }
         }
     }
-}
-
-fn frontmost_bundle_id() -> Option<String> {
-    // This runs on a short-lived thread with no autorelease pool of its own.
-    objc2::rc::autoreleasepool(|_| {
-        // SAFETY: +[NSWorkspace sharedWorkspace] returns NSWorkspace *,
-        // frontmostApplication returns a nullable NSRunningApplication *, and
-        // bundleIdentifier returns a nullable NSString *. Retained handles the
-        // reference counts, and nil becomes None rather than a panic.
-        unsafe {
-            let workspace: Option<Retained<AnyObject>> =
-                msg_send![class!(NSWorkspace), sharedWorkspace];
-            let app: Option<Retained<AnyObject>> = msg_send![&*workspace?, frontmostApplication];
-            let id: Option<Retained<NSString>> = msg_send![&*app?, bundleIdentifier];
-            id.map(|id| id.to_string())
-        }
-    })
 }
 
 /// `AppleFnUsageType` from the HIToolbox preferences: 2 means "Show Emoji & Symbols".

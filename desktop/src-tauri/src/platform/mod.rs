@@ -1,6 +1,7 @@
 //! macOS specifics: Fn and other single-modifier hotkeys through an event tap,
 //! permission checks and prompts, the paste shortcut and window chrome.
 
+mod frontmost;
 mod hotkey;
 mod permissions;
 
