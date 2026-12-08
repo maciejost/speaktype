@@ -23,10 +23,10 @@ export function HotkeyPicker() {
   const options: SelectOption<string>[] = [
     ...modifiers.map((key) => ({
       value: key,
-      label: MODIFIER_HOTKEY_LABELS[key] === "fn" ? "fn (Globe) key" : `${MODIFIER_HOTKEY_LABELS[key]} key`,
-      detail: !status.canSimulateInput ? "Needs Accessibility" : key === "Fn" ? "Recommended" : undefined,
+      label: MODIFIER_HOTKEY_LABELS[key] === "fn" ? "fn-tasten (Globe)" : `${MODIFIER_HOTKEY_LABELS[key]}-tasten`,
+      detail: !status.canSimulateInput ? "Krever tilgjengelighet" : key === "Fn" ? "Anbefalt" : undefined,
     })),
-    { value: CUSTOM, label: "Custom shortcut…" },
+    { value: CUSTOM, label: "Egen hurtigtast…" },
   ];
 
   return (
@@ -40,14 +40,14 @@ export function HotkeyPicker() {
             if (value !== CUSTOM) save(value);
             else if (isModifier) save("Ctrl+Shift+Space");
           }}
-          aria-label="Hotkey"
+          aria-label="Hurtigtast"
           className="w-[200px]"
         />
         {!isModifier && <HotkeyRecorder value={settings.hotkey} onChange={save} />}
       </div>
       {fallingBack && (
         <p className="flex items-center gap-1.5 type-caption text-ink-muted">
-          Using <Hotkey value={activeHotkey} /> until Accessibility is allowed
+          Bruker <Hotkey value={activeHotkey} /> til tilgjengelighet er tillatt
         </p>
       )}
     </div>

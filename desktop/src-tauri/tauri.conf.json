@@ -16,14 +16,14 @@
         "label": "main",
         "title": "BM Speak",
         "url": "index.html",
-        "width": 1200,
-        "height": 800,
-        "minWidth": 960,
-        "minHeight": 640
+        "width": 400,
+        "height": 720,
+        "minWidth": 360,
+        "minHeight": 560
       },
       {
         "label": "pill",
-        "title": "BM Speak Recorder",
+        "title": "BM Speak opptaker",
         "url": "pill.html",
         "width": 520,
         "height": 84,

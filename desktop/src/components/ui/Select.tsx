@@ -14,7 +14,7 @@ export function Select<T extends string>({
   value,
   options,
   onChange,
-  placeholder = "Choose…",
+  placeholder = "Velg…",
   searchable = false,
   className,
   "aria-label": ariaLabel,
@@ -104,7 +104,7 @@ export function Select<T extends string>({
                 setActive(0);
               }}
               onKeyDown={onKeyDown}
-              placeholder="Search"
+              placeholder="Søk"
               className="h-9 flex-1 bg-transparent type-body outline-none placeholder:text-ink-muted"
             />
           </div>

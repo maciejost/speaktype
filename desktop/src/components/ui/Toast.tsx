@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <p className="flex-1 type-small text-ink">{toast.message}</p>
                 <button
                   onClick={() => dismiss(toast.id)}
-                  aria-label="Dismiss"
+                  aria-label="Lukk"
                   className="text-ink-muted hover:text-ink"
                 >
                   <X size={14} />

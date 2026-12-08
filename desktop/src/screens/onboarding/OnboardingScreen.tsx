@@ -30,19 +30,19 @@ export function OnboardingScreen() {
         </div>
       </header>
 
-      <div key={step} className="relative flex flex-1 animate-fade-in flex-col items-center overflow-y-auto px-10">
-        <div className="my-auto w-full max-w-[600px] py-8">
+      <div key={step} className="relative flex flex-1 animate-fade-in flex-col items-center overflow-y-auto px-5">
+        <div className="my-auto w-full py-6">
           {step === "welcome" && <Welcome />}
           {step === "permissions" && <Permissions />}
           {step === "ready" && <Ready />}
         </div>
       </div>
 
-      <footer className="relative flex shrink-0 items-center px-8 pt-4 pb-7">
+      <footer className="relative flex shrink-0 items-center px-5 pt-3 pb-5">
         <div className="flex-1">
           {index > 0 && (
             <Button variant="ghost" icon={ArrowLeft} onClick={back}>
-              Back
+              Tilbake
             </Button>
           )}
         </div>
@@ -59,17 +59,13 @@ export function OnboardingScreen() {
         </div>
         <div className="flex flex-1 justify-end">
           {step === "ready" ? (
-            <Button variant="accent" size="lg" onClick={finish}>
-              Start dictating
+            <Button variant="accent" onClick={finish}>
+              Start
               <ArrowRight size={16} />
             </Button>
           ) : (
-            <Button
-              variant="accent"
-              size="lg"
-              onClick={next}
-            >
-              {step === "welcome" ? "Get started" : "Continue"}
+            <Button variant="accent" onClick={next}>
+              {step === "welcome" ? "Kom i gang" : "Fortsett"}
               <ArrowRight size={16} />
             </Button>
           )}
@@ -83,29 +79,31 @@ function StepHeader({ title, children }: { title: string; children?: ReactNode }
   return (
     <div className="text-center">
       <h1 className="type-display">{title}</h1>
-      {children && <p className="mx-auto mt-3 max-w-[460px] type-body-lg text-ink-secondary">{children}</p>}
+      {children && <p className="mx-auto mt-3 type-body text-ink-secondary">{children}</p>}
     </div>
   );
 }
 
 function Welcome() {
   const features: { icon: LucideIcon; title: string; description: string }[] = [
-    { icon: Lock, title: "Private", description: "Your voice never leaves this computer." },
-    { icon: Zap, title: "Fast", description: "Speech becomes text in about a second." },
-    { icon: Feather, title: "Lightweight", description: "Tiny footprint, easy on your battery." },
+    { icon: Lock, title: "Privat", description: "Stemmen din forlater aldri maskinen." },
+    { icon: Zap, title: "Rask", description: "Tale blir til tekst på omtrent et sekund." },
+    { icon: Feather, title: "Lett", description: "Tar lite plass og sparer batteriet." },
   ];
   return (
     <div className="flex flex-col items-center">
-      <PillPreview className="mb-10" />
-      <StepHeader title="Welcome to BM Speak!">
-        Hold a key, speak naturally, and your words appear in whatever app you're using.
+      <PillPreview className="mb-8" />
+      <StepHeader title="Velkommen til BM Speak!">
+        Hold inne en tast, snakk som vanlig, og ordene dine havner i appen du bruker.
       </StepHeader>
-      <div className="mt-12 grid w-full grid-cols-3 gap-3">
+      <div className="mt-8 flex w-full flex-col gap-2">
         {features.map(({ icon, title, description }) => (
-          <Card key={title} interactive padding="lg" className="flex flex-col items-center text-center">
-            <IconTile icon={icon} tone="brand" size="md" />
-            <h3 className="mt-4 type-section">{title}</h3>
-            <p className="mt-1.5 type-body text-ink-secondary">{description}</p>
+          <Card key={title} padding="sm" className="flex items-center gap-3.5">
+            <IconTile icon={icon} tone="brand" />
+            <div>
+              <h3 className="type-label">{title}</h3>
+              <p className="type-small text-ink-secondary">{description}</p>
+            </div>
           </Card>
         ))}
       </div>
@@ -116,10 +114,10 @@ function Welcome() {
 function Permissions() {
   return (
     <>
-      <StepHeader title="Allow access">
-        BM Speak only listens while you dictate. Accessibility lets it paste for you; without it, press ⌘V yourself.
+      <StepHeader title="Gi tilgang">
+        BM Speak lytter bare mens du dikterer. Med tilgjengelighet limer appen inn for deg; uten den trykker du ⌘V selv.
       </StepHeader>
-      <div className="mt-10">
+      <div className="mt-8">
         <PermissionList />
       </div>
     </>
@@ -130,12 +128,12 @@ function Ready() {
   const { settings } = useStore();
   return (
     <>
-      <StepHeader title="Pick your hotkey">
-        Click into any text field, {settings.recordingMode === "hold" ? "hold" : "press"} it and speak.
+      <StepHeader title="Velg hurtigtast">
+        Klikk i et tekstfelt, {settings.recordingMode === "hold" ? "hold inne" : "trykk på"} tasten og snakk.
       </StepHeader>
-      <Card className="mt-10 flex flex-col items-center gap-4 py-8">
+      <Card className="mt-8 flex flex-col items-center gap-4 py-6">
         <HotkeyPicker />
-        <p className="type-small text-ink-muted">You can change this later in Settings.</p>
+        <p className="type-small text-ink-muted">Du kan endre dette senere under Innstillinger.</p>
       </Card>
     </>
   );

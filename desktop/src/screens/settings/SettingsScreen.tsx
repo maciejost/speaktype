@@ -22,7 +22,6 @@ import {
   Card,
   EmptyState,
   Page,
-  PageHeader,
   Section,
   SegmentedControl,
   Select,
@@ -39,9 +38,9 @@ import { useStore } from "@/lib/store";
 type Tab = "general" | "audio" | "permissions";
 
 const TABS: { value: Tab; label: string; icon: LucideIcon }[] = [
-  { value: "general", label: "General", icon: Command },
-  { value: "audio", label: "Audio", icon: Mic },
-  { value: "permissions", label: "Permissions", icon: Shield },
+  { value: "general", label: "Generelt", icon: Command },
+  { value: "audio", label: "Lyd", icon: Mic },
+  { value: "permissions", label: "Tilganger", icon: Shield },
 ];
 
 export function SettingsScreen() {
@@ -49,8 +48,7 @@ export function SettingsScreen() {
 
   return (
     <Page>
-      <PageHeader title="Settings" />
-      <SegmentedControl value={tab} options={TABS} onChange={setTab} className="mb-8 w-[360px]" />
+      <SegmentedControl value={tab} options={TABS} onChange={setTab} className="mb-5 w-full" />
       {tab === "general" && <GeneralTab />}
       {tab === "audio" && <AudioTab />}
       {tab === "permissions" && <PermissionsTab />}
@@ -74,68 +72,68 @@ function GeneralTab() {
 
   return (
     <>
-      <Section title="Appearance">
-        <SettingRow icon={Sun} tone="neutral" label="Theme" description="Follow your system, or pick a look.">
+      <Section title="Utseende">
+        <SettingRow icon={Sun} tone="neutral" label="Tema" description="Følg systemet, eller velg selv.">
           <SegmentedControl
             value={settings.theme}
             onChange={(theme) => save({ theme })}
             options={[
               { value: "system", label: "System", icon: Monitor },
-              { value: "light", label: "Light", icon: Sun },
-              { value: "dark", label: "Dark", icon: Moon },
+              { value: "light", label: "Lyst", icon: Sun },
+              { value: "dark", label: "Mørkt", icon: Moon },
             ]}
           />
         </SettingRow>
       </Section>
 
-      <Section title="Shortcuts">
+      <Section title="Hurtigtaster">
         <SettingRow
           icon={Keyboard}
           tone="neutral"
-          label="Dictation hotkey"
-          description="Works in every app. Fn is the easiest to reach."
+          label="Hurtigtast for diktering"
+          description="Virker i alle apper. Fn er lettest å nå."
         >
           <HotkeyPicker />
         </SettingRow>
         <SettingRow
           icon={Hand}
           tone="neutral"
-          label="Recording mode"
+          label="Opptaksmodus"
           description={
             settings.recordingMode === "hold"
-              ? "Hold the hotkey while you talk, and let go when you're done."
-              : "Press the hotkey to start recording, and press it again to stop."
+              ? "Hold inne hurtigtasten mens du snakker, og slipp når du er ferdig."
+              : "Trykk hurtigtasten for å starte opptaket, og trykk igjen for å stoppe."
           }
         >
           <SegmentedControl
             value={settings.recordingMode}
             onChange={(recordingMode) => save({ recordingMode })}
             options={[
-              { value: "hold", label: "Hold to talk" },
-              { value: "toggle", label: "Toggle" },
+              { value: "hold", label: "Hold inne" },
+              { value: "toggle", label: "Av/på" },
             ]}
             className="w-[220px]"
           />
         </SettingRow>
       </Section>
 
-      <Section title="Behavior">
+      <Section title="Oppførsel">
         <SettingRow
           icon={Command}
           tone="neutral"
-          label="Show menu bar icon"
-          description="Quick access to dictation and BM Speak's window."
+          label="Vis ikon i menylinjen"
+          description="Rask tilgang til diktering og vinduet."
         >
           <Switch checked={settings.showTrayIcon} onChange={(showTrayIcon) => save({ showTrayIcon })} />
         </SettingRow>
         <SettingRow
           icon={ClipboardCheck}
           tone="neutral"
-          label="Restore clipboard after pasting"
+          label="Gjenopprett utklippstavlen"
           description={
             settings.restoreClipboard
-              ? "After BM Speak pastes, whatever you had copied is put back."
-              : "The transcript stays on your clipboard after BM Speak pastes it."
+              ? "Etter innliming legges det du hadde kopiert tilbake."
+              : "Dikteringen blir liggende på utklippstavlen etter innliming."
           }
         >
           <Switch checked={settings.restoreClipboard} onChange={(restoreClipboard) => save({ restoreClipboard })} />
@@ -143,11 +141,11 @@ function GeneralTab() {
         <SettingRow
           icon={PanelBottom}
           tone="neutral"
-          label="Always show the recorder pill"
+          label="Vis alltid opptakspillen"
           description={
             settings.alwaysShowPill
-              ? "The small recorder stays on screen even when you're not dictating."
-              : "The recorder appears while you dictate and hides when you're done."
+              ? "Den lille opptakeren blir på skjermen også når du ikke dikterer."
+              : "Opptakeren vises mens du dikterer, og skjules når du er ferdig."
           }
         >
           <Switch checked={settings.alwaysShowPill} onChange={(alwaysShowPill) => save({ alwaysShowPill })} />
@@ -165,18 +163,18 @@ function LanguageSection() {
   const options: SelectOption<string>[] = LANGUAGES.map(([code, name]) => ({ value: code, label: name }));
 
   return (
-    <Section title="Spoken language">
+    <Section title="Språk">
       <SettingRow
         icon={Globe}
         tone="neutral"
-        label="Language you speak"
-        description="Detection picks Norwegian or English for each dictation. Choose one to skip detection."
+        label="Språket du snakker"
+        description="Gjenkjenning velger norsk eller engelsk for hver diktering. Velg ett språk for å hoppe over gjenkjenningen."
       >
         <Select
           value={settings.language}
           options={options}
           onChange={(language) => save({ language })}
-          aria-label="Spoken language"
+          aria-label="Språk"
           className="w-[240px]"
         />
       </SettingRow>
@@ -202,7 +200,7 @@ function AudioTab() {
 
   const selectedExists = devices?.some((d) => d.id === settings.inputDevice);
   const rows = [
-    { id: "", name: "System default", detail: devices?.find((d) => d.isDefault)?.name },
+    { id: "", name: "Systemstandard", detail: devices?.find((d) => d.isDefault)?.name },
     ...(devices ?? []).map((d) => ({ id: d.id, name: d.name, detail: undefined })),
   ];
 
@@ -210,17 +208,17 @@ function AudioTab() {
     <>
       <div className="mb-3 flex items-end px-1">
         <div className="flex-1">
-          <h2 className="type-section">Microphone</h2>
-          <p className="mt-0.5 type-small text-ink-secondary">BM Speak records from this input.</p>
+          <h2 className="type-section">Mikrofon</h2>
+          <p className="mt-0.5 type-small text-ink-secondary">BM Speak tar opp fra denne.</p>
         </div>
         <Button size="sm" variant="ghost" icon={RotateCw} loading={refreshing} onClick={refresh}>
-          Refresh
+          Oppdater
         </Button>
       </div>
 
       {devices && devices.length === 0 ? (
         <Card>
-          <EmptyState icon={Mic} title="No microphones found" description="Connect a microphone, then refresh." />
+          <EmptyState icon={Mic} title="Fant ingen mikrofoner" description="Koble til en mikrofon og trykk Oppdater." />
         </Card>
       ) : (
         <div className="flex flex-col gap-2">
@@ -250,7 +248,7 @@ function AudioTab() {
                 </span>
                 {selected && (
                   <Badge tone="success" icon={Mic}>
-                    In use
+                    I bruk
                   </Badge>
                 )}
               </button>
@@ -266,9 +264,9 @@ function PermissionsTab() {
   return (
     <>
       <div className="mb-3 px-1">
-        <h2 className="type-section">App permissions</h2>
+        <h2 className="type-section">Tilganger</h2>
         <p className="mt-0.5 type-small text-ink-secondary">
-          The microphone is required. Accessibility is optional: without it, text is copied for you to paste with ⌘V.
+          Mikrofonen er påkrevd. Tilgjengelighet er valgfritt: uten den kopieres teksten, og du limer inn med ⌘V.
         </p>
       </div>
       <PermissionList />

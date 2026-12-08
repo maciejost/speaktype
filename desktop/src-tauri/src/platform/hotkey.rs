@@ -112,7 +112,8 @@ impl ModifierKey {
 
 /// Starts listening for `name`, replacing any previous modifier hotkey.
 pub fn start(name: &str, handler: HotkeyHandler) -> Result<(), String> {
-    let key = ModifierKey::parse(name).ok_or_else(|| format!("{name} isn't a modifier key"))?;
+    let key =
+        ModifierKey::parse(name).ok_or_else(|| format!("{name} er ikke en modifikatortast"))?;
     *ACTIVE.lock_unpoisoned() = Some(Active {
         key,
         handler: Arc::from(handler),
@@ -124,7 +125,7 @@ pub fn start(name: &str, handler: HotkeyHandler) -> Result<(), String> {
             .spawn(run_tap);
         if let Err(e) = spawned {
             TAP_STARTED.store(false, Ordering::SeqCst);
-            return Err(format!("Couldn't start listening for {name}: {e}"));
+            return Err(format!("Kunne ikke lytte etter {name}: {e}"));
         }
     }
     Ok(())

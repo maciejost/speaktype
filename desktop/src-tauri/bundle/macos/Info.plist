@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>BM Speak records your voice while you dictate. Audio never leaves your Mac.</string>
+  <string>BM Speak tar opp stemmen din mens du dikterer. Lyden forlater aldri maskinen.</string>
 </dict>
 </plist>

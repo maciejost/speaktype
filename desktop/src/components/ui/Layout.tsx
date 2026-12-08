@@ -16,7 +16,7 @@ export function Page({ children, className }: { children: ReactNode; className?:
   return (
     <div className="relative h-full">
       <div ref={viewport} className="no-scrollbar h-full overflow-y-auto">
-        <div className={cn("@container mx-auto max-w-[1120px] px-10 pt-9 pb-14", className)}>{children}</div>
+        <div className={cn("@container px-4 pt-3 pb-10", className)}>{children}</div>
       </div>
       <ScrollThumb viewport={viewport} />
     </div>
@@ -121,7 +121,7 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-7 flex items-end gap-6">
+    <header className="mb-5 flex items-end gap-4">
       <div className="min-w-0 flex-1">
         <h1 className="type-title">{title}</h1>
         {description && <p className="mt-1 type-body text-ink-secondary">{description}</p>}
@@ -144,7 +144,7 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("mb-8", className)}>
+    <section className={cn("mb-6", className)}>
       {title && (
         <div className="mb-3 px-1">
           <h2 className="type-section">{title}</h2>
@@ -158,7 +158,7 @@ export function Section({
   );
 }
 
-/** One setting: label and description on the left, control on the right. */
+/** One setting: label and description, with the control beside them or, when there's no room, below. */
 export function SettingRow({
   icon,
   tone,
@@ -173,8 +173,8 @@ export function SettingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-4 px-5 py-4">
-      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+      <div className="flex min-w-[200px] flex-1 items-center gap-3.5">
         {icon && <IconTile icon={icon} tone={tone} />}
         <div className="min-w-0">
           <div className="type-label text-ink">{label}</div>

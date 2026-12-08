@@ -38,22 +38,22 @@ export function DictionaryScreen() {
 
   const addButton = (
     <Button variant="primary" icon={Plus} onClick={() => setEditing("new")}>
-      Add rule
+      Ny regel
     </Button>
   );
 
   return (
     <Page>
       <PageHeader
-        title="Dictionary"
-        description={entries.length > 0 ? `${entries.length} ${entries.length === 1 ? "rule" : "rules"}` : undefined}
+        title="Ordbok"
+        description={entries.length > 0 ? `${entries.length} ${entries.length === 1 ? "regel" : "regler"}` : undefined}
         actions={entries.length > 0 && addButton}
       />
 
       <div className="mb-6">
-        <Callout icon={Wand2} tone="neutral" title="Turn what you say into the text you want">
-          Say a trigger like “my email” and BM Speak types your real address. Or fix a name the model keeps
-          mishearing. Everything runs offline.
+        <Callout icon={Wand2} tone="neutral" title="Gjør det du sier om til teksten du vil ha">
+          Si «min e-post», så skriver BM Speak den ekte adressen din. Eller rett et navn modellen stadig
+          hører feil. Alt skjer lokalt.
         </Callout>
       </div>
 
@@ -61,8 +61,8 @@ export function DictionaryScreen() {
         <Card>
           <EmptyState
             icon={BookA}
-            title="No rules yet"
-            description="Add your first rule to replace a spoken phrase with any text."
+            title="Ingen regler ennå"
+            description="Legg til en regel for å bytte ut et uttrykk med hvilken som helst tekst."
             action={addButton}
           />
         </Card>
@@ -90,9 +90,9 @@ export function DictionaryScreen() {
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         onConfirm={() => deleting && saveEntries(entries.filter((e) => e.id !== deleting.id))}
-        title="Delete rule?"
-        description={deleting && `“${deleting.trigger.trim()}” will no longer be replaced.`}
-        confirmLabel="Delete"
+        title="Slette regel?"
+        description={deleting && `«${deleting.trigger.trim()}» blir ikke lenger byttet ut.`}
+        confirmLabel="Slett"
       />
     </Page>
   );
@@ -110,7 +110,7 @@ function RuleRow({
   onToggle: (enabled: boolean) => void;
 }) {
   return (
-    <Card padding="none" interactive className="group flex items-center gap-4 px-5 py-3.5">
+    <Card padding="none" interactive className="group flex items-center gap-3 px-4 py-3">
       <button
         type="button"
         onClick={onEdit}
@@ -121,15 +121,15 @@ function RuleRow({
         {entry.replacement ? (
           <span className="truncate type-body text-ink-secondary">{entry.replacement}</span>
         ) : (
-          <span className="type-body text-ink-muted italic">removed</span>
+          <span className="type-body text-ink-muted italic">fjernes</span>
         )}
-        {!entry.matchWholeWord && <Badge className="ml-1">Partial match</Badge>}
+        {!entry.matchWholeWord && <Badge className="ml-1">Delvis treff</Badge>}
       </button>
       <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-        <IconButton icon={Pencil} label="Edit rule" size="sm" onClick={onEdit} />
-        <IconButton icon={Trash2} label="Delete rule" size="sm" tone="danger" onClick={onDelete} />
+        <IconButton icon={Pencil} label="Rediger regel" size="sm" onClick={onEdit} />
+        <IconButton icon={Trash2} label="Slett regel" size="sm" tone="danger" onClick={onDelete} />
       </div>
-      <Switch checked={entry.isEnabled} onChange={onToggle} label={`Enable “${entry.trigger.trim()}”`} />
+      <Switch checked={entry.isEnabled} onChange={onToggle} label={`Slå på «${entry.trigger.trim()}»`} />
     </Card>
   );
 }
@@ -173,12 +173,12 @@ function RuleEditor({
     <Dialog
       open={open}
       onClose={onClose}
-      title={entry ? "Edit rule" : "New rule"}
+      title={entry ? "Rediger regel" : "Ny regel"}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>Avbryt</Button>
           <Button variant="primary" disabled={!valid} onClick={submit}>
-            {entry ? "Save" : "Add rule"}
+            {entry ? "Lagre" : "Legg til"}
           </Button>
         </>
       }
@@ -190,23 +190,23 @@ function RuleEditor({
         }}
         className="flex flex-col gap-5"
       >
-        <Field label="When I say" hint="The word or phrase to listen for.">
-          <TextField value={trigger} onChange={(e) => setTrigger(e.target.value)} placeholder="my email" />
+        <Field label="Når jeg sier" hint="Ordet eller uttrykket det skal lyttes etter.">
+          <TextField value={trigger} onChange={(e) => setTrigger(e.target.value)} placeholder="min e-post" />
         </Field>
-        <Field label="Replace with" hint="Any text. Leave it empty to remove the phrase.">
+        <Field label="Bytt ut med" hint="Hvilken som helst tekst. La feltet stå tomt for å fjerne uttrykket.">
           <TextArea
             value={replacement}
             onChange={(e) => setReplacement(e.target.value)}
-            placeholder="jane.doe@example.com"
+            placeholder="ola.nordmann@eksempel.no"
             rows={3}
           />
         </Field>
         <div className="flex items-center gap-4 border-t border-line-subtle pt-4">
           <span className="flex-1">
-            <span className="block type-label">Match whole words only</span>
-            <span className="block type-small text-ink-secondary">Won't fire inside longer words.</span>
+            <span className="block type-label">Bare hele ord</span>
+            <span className="block type-small text-ink-secondary">Slår ikke til inne i lengre ord.</span>
           </span>
-          <Switch checked={wholeWord} onChange={setWholeWord} label="Match whole words only" />
+          <Switch checked={wholeWord} onChange={setWholeWord} label="Bare hele ord" />
         </div>
         <button type="submit" hidden />
       </form>

@@ -23,10 +23,10 @@ impl Error {
     /// Short message for the pill and the UI.
     pub fn message(&self) -> &'static str {
         match self {
-            Error::NoModel => "Speech model missing",
-            Error::ModelLoad(_) => "Model load failed",
-            Error::Transcribe(_) => "Transcription failed",
-            Error::NoSpeech => "No speech detected",
+            Error::NoModel => "Talemodellen mangler",
+            Error::ModelLoad(_) => "Kunne ikke laste modellen",
+            Error::Transcribe(_) => "Transkriberingen feilet",
+            Error::NoSpeech => "Hørte ingen tale",
         }
     }
 
@@ -126,22 +126,22 @@ mod tests {
 
     #[test]
     fn errors_show_their_detail_when_they_have_one() {
-        assert_eq!(Error::NoModel.to_string(), "Speech model missing");
-        assert_eq!(Error::NoSpeech.to_string(), "No speech detected");
+        assert_eq!(Error::NoModel.to_string(), "Talemodellen mangler");
+        assert_eq!(Error::NoSpeech.to_string(), "Hørte ingen tale");
         assert_eq!(
             Error::ModelLoad("file is corrupt".into()).to_string(),
-            "Model load failed: file is corrupt"
+            "Kunne ikke laste modellen: file is corrupt"
         );
         assert_eq!(
             Error::Transcribe("out of memory".into()).to_string(),
-            "Transcription failed: out of memory"
+            "Transkriberingen feilet: out of memory"
         );
     }
 
     #[test]
     fn short_messages_leave_out_the_detail() {
         let error = Error::Transcribe("out of memory".into());
-        assert_eq!(error.message(), "Transcription failed");
+        assert_eq!(error.message(), "Transkriberingen feilet");
         assert_eq!(error.detail(), Some("out of memory"));
         assert_eq!(Error::NoSpeech.detail(), None);
     }

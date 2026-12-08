@@ -39,9 +39,9 @@ const CANCEL_KEY: &str = "Escape";
 /// allowed (macOS without Accessibility), since those need an event tap.
 pub const FALLBACK_HOTKEY: &str = "Ctrl+Shift+Space";
 
-const TRANSCRIBING: &str = "Transcribing...";
-const STOPPING: &str = "Stopping transcription...";
-const COPIED: &str = "Copied, press ⌘V to paste";
+const TRANSCRIBING: &str = "Transkriberer…";
+const STOPPING: &str = "Stopper transkribering…";
+const COPIED: &str = "Kopiert – trykk ⌘V for å lime inn";
 
 /// How long status messages stay in the pill.
 const ERROR_MESSAGE: Duration = Duration::from_millis(2000);
@@ -291,7 +291,7 @@ impl Controller {
                         ShortcutState::Released => Event::HotkeyUp,
                     });
                 })
-                .map_err(|e| format!("Couldn't register {hotkey}: {e}"))?;
+                .map_err(|e| format!("Kunne ikke registrere {hotkey}: {e}"))?;
         }
         *registered = Some(hotkey.to_string());
         Ok(())
@@ -365,7 +365,7 @@ impl Session {
     fn start(&mut self, by_hotkey: bool) {
         let settings = self.state().settings();
         if !self.state().model_path.is_file() {
-            return self.flash("Speech model missing", ERROR_MESSAGE);
+            return self.flash("Talemodellen mangler", ERROR_MESSAGE);
         }
 
         let app = self.app.clone();
@@ -387,7 +387,7 @@ impl Session {
             }
             Err(e) => {
                 eprintln!("[dictation] {e}");
-                self.flash("Microphone unavailable", ERROR_MESSAGE);
+                self.flash("Mikrofonen er utilgjengelig", ERROR_MESSAGE);
             }
         }
     }
@@ -400,7 +400,7 @@ impl Session {
             Ok(captured) => captured,
             Err(e) => {
                 eprintln!("[dictation] {e}");
-                return self.flash("Recording failed", ERROR_MESSAGE);
+                return self.flash("Opptaket feilet", ERROR_MESSAGE);
             }
         };
 

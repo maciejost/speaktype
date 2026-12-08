@@ -12,7 +12,7 @@ export async function showMicrophoneMenu(settings: Settings) {
   const devices = await api.listInputDevices();
   const menu = await Menu.new({
     items: [
-      { text: "System default", checked: settings.inputDevice === "", action: () => save({ inputDevice: "" }) },
+      { text: "Systemstandard", checked: settings.inputDevice === "", action: () => save({ inputDevice: "" }) },
       ...(devices.length ? [{ item: "Separator" as const }] : []),
       ...devices.map((device) => ({
         text: device.name,
@@ -27,8 +27,8 @@ export async function showMicrophoneMenu(settings: Settings) {
 export async function showModeMenu(settings: Settings) {
   const menu = await Menu.new({
     items: [
-      { text: "Hold to talk", checked: settings.recordingMode === "hold", action: () => save({ recordingMode: "hold" }) },
-      { text: "Toggle on and off", checked: settings.recordingMode === "toggle", action: () => save({ recordingMode: "toggle" }) },
+      { text: "Hold for å snakke", checked: settings.recordingMode === "hold", action: () => save({ recordingMode: "hold" }) },
+      { text: "Slå av og på", checked: settings.recordingMode === "toggle", action: () => save({ recordingMode: "toggle" }) },
     ],
   });
   await menu.popup();

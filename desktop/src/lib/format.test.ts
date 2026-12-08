@@ -22,7 +22,7 @@ describe("days", () => {
 describe("hotkeys", () => {
   it("splits single-modifier and combined hotkeys", () => {
     expect(hotkeyParts("Fn")).toEqual(["fn"]);
-    expect(hotkeyParts("RightCommand")).toEqual(["Right ⌘"]);
+    expect(hotkeyParts("RightCommand")).toEqual(["Høyre ⌘"]);
     expect(hotkeyParts("Ctrl+Space")).toHaveLength(2);
   });
 });

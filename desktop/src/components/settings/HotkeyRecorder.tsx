@@ -49,7 +49,7 @@ export function HotkeyRecorder({ value, onChange }: { value: string; onChange: (
         preview ? (
           <Hotkey value={preview} />
         ) : (
-          <span className="type-small text-accent-ink">Press a shortcut…</span>
+          <span className="type-small text-accent-ink">Trykk en tastekombinasjon…</span>
         )
       ) : (
         <Hotkey value={value} />

@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Clock, Copy, Cpu, FileText, Search, Timer, Trash2, TriangleAlert, Type } from "lucide-react";
+import { Check, ChevronDown, Clock, Copy, FileText, Search, Timer, Trash2, TriangleAlert, Type } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -36,13 +36,13 @@ export function HistoryScreen() {
   return (
     <Page>
       <PageHeader
-        title="History"
-        description={items && items.length > 0 ? `${formatNumber(items.length)} transcriptions` : undefined}
+        title="Historikk"
+        description={items && items.length > 0 ? `${formatNumber(items.length)} ${items.length === 1 ? "diktering" : "dikteringer"}` : undefined}
         actions={
           items &&
           items.length > 0 && (
             <Button variant="ghost" icon={Trash2} onClick={() => setClearing(true)}>
-              Clear all
+              Slett alle
             </Button>
           )
         }
@@ -50,7 +50,7 @@ export function HistoryScreen() {
 
       {status.hotkeyError && (
         <div className="mb-6">
-          <Callout icon={TriangleAlert}>{status.hotkeyError}. Choose another hotkey in Settings.</Callout>
+          <Callout icon={TriangleAlert}>{status.hotkeyError}. Velg en annen hurtigtast under Innstillinger.</Callout>
         </div>
       )}
 
@@ -58,11 +58,11 @@ export function HistoryScreen() {
         <Card>
           <EmptyState
             icon={FileText}
-            title="No transcriptions yet"
+            title="Ingen dikteringer ennå"
             description={
               <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                {settings.recordingMode === "hold" ? "Hold" : "Press"} <Hotkey value={activeHotkey} /> in any app
-                and start talking.
+                {settings.recordingMode === "hold" ? "Hold inne" : "Trykk"} <Hotkey value={activeHotkey} /> i en hvilken som helst app
+                og begynn å snakke.
               </span>
             }
           />
@@ -75,11 +75,11 @@ export function HistoryScreen() {
             icon={Search}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search transcripts"
+            placeholder="Søk i dikteringer"
             className="mb-6"
           />
           {groups.length === 0 && (
-            <p className="py-10 text-center type-body text-ink-muted">No transcripts match “{query.trim()}”.</p>
+            <p className="py-10 text-center type-body text-ink-muted">Ingen dikteringer matcher «{query.trim()}».</p>
           )}
           <div className="flex flex-col gap-7">
             {groups.map(([day, dayItems]) => (
@@ -106,17 +106,17 @@ export function HistoryScreen() {
         open={clearing}
         onClose={() => setClearing(false)}
         onConfirm={() => run(api.clearHistory())}
-        title="Clear all history?"
-        description="This removes all your saved transcripts."
-        confirmLabel="Clear all"
+        title="Slette all historikk?"
+        description="Dette fjerner alle de lagrede dikteringene dine."
+        confirmLabel="Slett alle"
       />
       <ConfirmDialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         onConfirm={() => deleting && run(api.deleteHistoryItem(deleting.id))}
-        title="Delete transcript?"
-        description="This removes the transcript from your history."
-        confirmLabel="Delete"
+        title="Slette diktering?"
+        description="Dette fjerner dikteringen fra historikken."
+        confirmLabel="Slett"
       />
     </Page>
   );
@@ -145,7 +145,7 @@ function HistoryCard({
           <div className="flex items-center gap-4 type-caption text-ink-muted">
             <Meta icon={Clock}>{formatTime(item.createdAt)}</Meta>
             <Meta icon={Type}>
-              {item.wordCount} {item.wordCount === 1 ? "word" : "words"}
+              {item.wordCount} ord
             </Meta>
             <Meta icon={Timer}>{formatDuration(item.durationSecs)}</Meta>
           </div>
@@ -164,17 +164,11 @@ function HistoryCard({
 
           <div className="mt-4 flex items-center gap-2">
             <Button size="sm" icon={copied ? Check : Copy} onClick={() => copy(item.transcript, item.id)} className={cn(copied && "text-success")}>
-              {copied ? "Copied" : "Copy"}
+              {copied ? "Kopiert" : "Kopier"}
             </Button>
             <Button size="sm" variant="danger" icon={Trash2} onClick={onDelete}>
-              Delete
+              Slett
             </Button>
-            <span className="flex-1" />
-            {item.model && (
-              <span className="flex items-center gap-1.5 type-caption text-ink-muted">
-                <Cpu size={12} /> {item.model}
-              </span>
-            )}
           </div>
         </div>
       )}

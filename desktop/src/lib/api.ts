@@ -88,5 +88,5 @@ export const api = {
 
 /** Turns a rejected invoke into a readable message. */
 export function errorMessage(error: unknown) {
-  return typeof error === "string" ? error : error instanceof Error ? error.message : "Something went wrong";
+  return typeof error === "string" ? error : error instanceof Error ? error.message : "Noe gikk galt";
 }

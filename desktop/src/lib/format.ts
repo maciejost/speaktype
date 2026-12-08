@@ -28,12 +28,12 @@ const KEY_NAMES: Record<string, string> = {
 /** Single-modifier hotkeys, as stored in settings, and how they're shown. */
 export const MODIFIER_HOTKEY_LABELS: Record<string, string> = {
   Fn: "fn",
-  RightCommand: "Right ⌘",
-  LeftCommand: "Left ⌘",
-  RightOption: "Right ⌥",
-  LeftOption: "Left ⌥",
-  RightControl: "Right ⌃",
-  LeftControl: "Left ⌃",
+  RightCommand: "Høyre ⌘",
+  LeftCommand: "Venstre ⌘",
+  RightOption: "Høyre ⌥",
+  LeftOption: "Venstre ⌥",
+  RightControl: "Høyre ⌃",
+  LeftControl: "Venstre ⌃",
 };
 
 /** Splits "Ctrl+Shift+Space" into display labels for keycaps. */
@@ -59,24 +59,31 @@ export function formatDuration(totalSeconds: number) {
   return `${s}s`;
 }
 
+/** The app's UI language. */
+const LOCALE = "nb-NO";
+
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function formatNumber(n: number) {
-  return n.toLocaleString();
+  return n.toLocaleString(LOCALE);
 }
 
 export function formatTime(ms: number) {
-  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 }
 
-/** "Today", "Yesterday", weekday within a week, else a date. */
+/** "I dag", "I går", weekday within a week, else a date. */
 export function formatDay(ms: number) {
   const date = new Date(ms);
   const today = new Date();
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((startOf(today) - startOf(date)) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return date.toLocaleDateString([], { weekday: "long" });
-  return date.toLocaleDateString([], {
+  if (days === 0) return "I dag";
+  if (days === 1) return "I går";
+  if (days < 7) return capitalize(date.toLocaleDateString(LOCALE, { weekday: "long" }));
+  return date.toLocaleDateString(LOCALE, {
     month: "long",
     day: "numeric",
     year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",

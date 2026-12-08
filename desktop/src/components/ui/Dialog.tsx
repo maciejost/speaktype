@@ -39,7 +39,7 @@ export function Dialog({
 
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <div className="absolute inset-0 animate-fade-in bg-black/25 backdrop-blur-[2px] dark:bg-black/50" onClick={onClose} />
       <div
         ref={panel}
@@ -48,14 +48,14 @@ export function Dialog({
         aria-label={title}
         tabIndex={-1}
         style={{ width }}
-        className="relative max-h-full animate-pop-in overflow-y-auto rounded-panel border border-line bg-surface shadow-elevated outline-none"
+        className="relative max-h-full max-w-full animate-pop-in overflow-y-auto rounded-panel border border-line bg-surface shadow-elevated outline-none"
       >
         <div className="flex items-start gap-3 px-6 pt-5">
           <div className="flex-1">
             <h2 className="type-section">{title}</h2>
             {description && <p className="mt-1 type-small text-ink-secondary">{description}</p>}
           </div>
-          <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-2" />
+          <IconButton icon={X} label="Lukk" size="sm" onClick={onClose} className="-mr-2" />
         </div>
         {children && <div className="px-6 pt-4">{children}</div>}
         <div className={cn("flex justify-end gap-2 px-6 pt-5 pb-5")}>{footer}</div>
@@ -90,7 +90,7 @@ export function ConfirmDialog({
       description={description}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>Avbryt</Button>
           <Button
             data-autofocus
             variant="primary"

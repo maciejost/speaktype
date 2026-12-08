@@ -5,11 +5,11 @@ import { api, type PermissionKind } from "@/lib/api";
 import { usePermissions } from "@/lib/hooks";
 
 const COPY: Record<PermissionKind, { icon: LucideIcon; title: string; description: string }> = {
-  microphone: { icon: Mic, title: "Microphone", description: "To hear and transcribe your voice." },
+  microphone: { icon: Mic, title: "Mikrofon", description: "For å høre og transkribere stemmen din." },
   accessibility: {
     icon: Hand,
-    title: "Accessibility (optional)",
-    description: "Pastes for you and enables the fn key. Without it, text is copied and you press ⌘V.",
+    title: "Tilgjengelighet (valgfritt)",
+    description: "Limer inn for deg og gjør fn-tasten mulig. Uten den kopieres teksten, og du trykker ⌘V.",
   },
 };
 
@@ -40,11 +40,11 @@ export function PermissionList({ onChange }: { onChange?: (allGranted: boolean) 
           <SettingRow key={kind} icon={copy.icon} label={copy.title} description={copy.description}>
             {granted ? (
               <Badge tone="success" icon={ShieldCheck}>
-                Allowed
+                Tillatt
               </Badge>
             ) : (
               <Button variant="primary" size="sm" onClick={() => allow(kind)}>
-                Allow
+                Tillat
               </Button>
             )}
           </SettingRow>

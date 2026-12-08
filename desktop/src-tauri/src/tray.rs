@@ -20,10 +20,10 @@ const ICON_RECORDING: &[u8] = include_bytes!("../icons/tray/recording.png");
 const ICON_BUSY: &[u8] = include_bytes!("../icons/tray/busy.png");
 
 pub fn build(app: &AppHandle, visible: bool) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open BM Speak", true, None::<&str>)?;
-    let dictate = MenuItem::with_id(app, "dictate", "Start Dictation", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit BM Speak", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Åpne BM Speak", true, None::<&str>)?;
+    let dictate = MenuItem::with_id(app, "dictate", "Start diktering", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Innstillinger…", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Avslutt BM Speak", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,

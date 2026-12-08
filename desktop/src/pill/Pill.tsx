@@ -25,7 +25,7 @@ export function Pill() {
   const [settings, setSettings] = useState<Settings>();
   const [hovered, setHovered] = useState(false);
   const [levels, setLevels] = useState<number[]>(() => new Array(WAVE_BARS).fill(0));
-  const [deviceName, setDeviceName] = useState("Default");
+  const [deviceName, setDeviceName] = useState("Standard");
   const warmingSince = useRef(0);
   const now = useNow(state.phase === "warming" ? 1000 : 500, state.phase === "recording" || state.phase === "warming");
   useApplyTheme(settings?.theme ?? "system");
@@ -35,7 +35,7 @@ export function Pill() {
     setSettings(next);
     const devices = await api.listInputDevices();
     const device = devices.find((d) => d.id === next.inputDevice);
-    setDeviceName(device ? device.name.split(" ")[0] : "Default");
+    setDeviceName(device ? device.name.split(" ")[0] : "Standard");
   };
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export function Pill() {
                 <Chip icon={Mic} label={deviceName} onClick={() => showMicrophoneMenu(settings)} />
                 <Chip
                   icon={settings.recordingMode === "hold" ? Hand : Repeat}
-                  label={settings.recordingMode === "hold" ? "Hold" : "Toggle"}
+                  label={settings.recordingMode === "hold" ? "Hold" : "Av/på"}
                   onClick={() => showModeMenu(settings)}
                 />
                 <Chip
@@ -126,10 +126,10 @@ function Warming({ seconds }: { seconds: number }) {
         }}
       />
       <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate type-small font-medium text-white/90">Getting model ready…</p>
+        <p className="truncate type-small font-medium text-white/90">Gjør modellen klar…</p>
         {seconds >= 3 && (
           <p className="truncate type-caption text-white/55">
-            {seconds}s · {seconds >= 25 ? "almost there, first load only" : "first load only"}
+            {seconds} s · {seconds >= 25 ? "snart ferdig, bare første gang" : "bare første gang"}
           </p>
         )}
       </div>
@@ -142,7 +142,7 @@ function RecordingDot() {
   return (
     <button
       type="button"
-      title="Recording. Click or press your hotkey to stop."
+      title="Tar opp. Klikk eller trykk hurtigtasten for å stoppe."
       onClick={() => api.toggleDictation()}
       className="relative flex size-6 shrink-0 items-center justify-center"
     >

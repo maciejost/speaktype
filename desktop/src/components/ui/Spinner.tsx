@@ -6,7 +6,7 @@ export function Spinner({ size = 14, className }: { size?: number; className?: s
   return (
     <span
       role="status"
-      aria-label="Loading"
+      aria-label="Laster"
       className={cn("inline-block shrink-0 animate-spin-fast rounded-full", className)}
       style={{
         width: size,
