@@ -1,7 +1,4 @@
-//! Past dictations and usage stats, stored as JSON in the app's data directory.
-//!
-//! Stats are kept in their own file so clearing or deleting history doesn't
-//! reset the Dashboard and Statistics numbers.
+//! Past dictations, stored as JSON in the app's data directory.
 //!
 //! Changes apply in memory first and are then saved. If saving fails the error
 //! is returned, and the change is written with the next successful save.
@@ -25,75 +22,26 @@ pub struct HistoryItem {
     pub duration_secs: f64,
     pub model: String,
     pub word_count: usize,
-    /// The recording this came from, if it was kept.
-    #[serde(default)]
-    pub audio_path: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StatsEntry {
-    created_at: u64,
-    word_count: usize,
-    duration_secs: f64,
-}
-
-impl StatsEntry {
-    pub fn new(created_at: u64, word_count: usize, duration_secs: f64) -> Self {
-        Self {
-            created_at,
-            word_count,
-            duration_secs,
-        }
-    }
-}
-
-impl From<&HistoryItem> for StatsEntry {
-    fn from(item: &HistoryItem) -> Self {
-        Self::new(item.created_at, item.word_count, item.duration_secs)
-    }
 }
 
 pub struct History {
-    items_path: PathBuf,
-    stats_path: PathBuf,
-    recordings_dir: PathBuf,
+    path: PathBuf,
     items: Vec<HistoryItem>,
-    stats: Vec<StatsEntry>,
 }
 
 impl History {
-    /// Reads history and stats from `data_dir`. Missing files start empty.
+    /// Reads history from `data_dir`. A missing file starts empty.
     pub fn load(data_dir: &Path) -> Self {
-        let items_path = data_dir.join("history.json");
-        let stats_path = data_dir.join("stats.json");
-        let items: Vec<HistoryItem> = read_json(&items_path);
-        let mut stats: Vec<StatsEntry> = read_json(&stats_path);
-        // History saved before stats had their own file.
-        if stats.is_empty() && !items.is_empty() {
-            stats = items.iter().map(StatsEntry::from).collect();
-        }
+        let path = data_dir.join("history.json");
         Self {
-            items_path,
-            stats_path,
-            recordings_dir: data_dir.join("recordings"),
-            items,
-            stats,
+            items: read_json(&path),
+            path,
         }
-    }
-
-    pub fn recordings_dir(&self) -> &Path {
-        &self.recordings_dir
     }
 
     /// Newest first.
     pub fn items(&self) -> &[HistoryItem] {
         &self.items
-    }
-
-    /// Newest first.
-    pub fn stats(&self) -> &[StatsEntry] {
-        &self.stats
     }
 
     /// Records a transcript. Empty transcripts aren't kept and return `None`.
@@ -102,7 +50,6 @@ impl History {
         transcript: &str,
         duration_secs: f64,
         model: &str,
-        audio_path: Option<PathBuf>,
     ) -> Result<Option<HistoryItem>, String> {
         if transcript.is_empty() {
             return Ok(None);
@@ -114,51 +61,24 @@ impl History {
             duration_secs,
             model: model.to_string(),
             word_count: transcript.split_whitespace().count(),
-            audio_path: audio_path.map(|p| p.to_string_lossy().into_owned()),
         };
         self.items.insert(0, item.clone());
-        self.stats.insert(0, StatsEntry::from(&item));
-        // Save both even if the first fails; they're independent files.
-        let items = write_json(&self.items_path, &self.items);
-        let stats = write_json(&self.stats_path, &self.stats);
-        items.and(stats).map(|()| Some(item))
+        write_json(&self.path, &self.items).map(|()| Some(item))
     }
 
-    /// Removes an item and its recording. Stats are kept.
     pub fn delete(&mut self, id: &str) -> Result<(), String> {
         let Some(index) = self.items.iter().position(|item| item.id == id) else {
             return Ok(());
         };
-        remove_audio(&self.items.remove(index));
-        write_json(&self.items_path, &self.items)
+        self.items.remove(index);
+        write_json(&self.path, &self.items)
     }
 
-    /// Removes every item and recording. Stats are kept.
     pub fn clear(&mut self) -> Result<(), String> {
-        self.items.drain(..).for_each(|item| remove_audio(&item));
-        write_json(&self.items_path, &self.items)
-    }
-
-    /// The item's recording, if it has one and it's still on disk.
-    pub fn audio_path(&self, id: &str) -> Option<PathBuf> {
-        self.items
-            .iter()
-            .find(|item| item.id == id)
-            .and_then(|item| item.audio_path.as_ref())
-            .map(PathBuf::from)
-            .filter(|path| path.is_file())
+        self.items.clear();
+        write_json(&self.path, &self.items)
     }
 }
-
-fn remove_audio(item: &HistoryItem) {
-    if let Some(path) = &item.audio_path
-        && let Err(e) = fs::remove_file(path)
-        && e.kind() != ErrorKind::NotFound
-    {
-        eprintln!("[history] couldn't remove recording {path}: {e}");
-    }
-}
-
 /// Milliseconds since the Unix epoch, or 0 if the clock is set before 1970.
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -236,18 +156,15 @@ mod tests {
     }
 
     #[test]
-    fn items_and_stats_survive_a_reload() {
+    fn items_survive_a_reload() {
         let dir = TempDir::new();
         let mut history = History::load(&dir.0);
-        assert!(history.items().is_empty() && history.stats().is_empty());
+        assert!(history.items().is_empty());
 
-        assert!(history.add("", 1.0, "Tiny", None).unwrap().is_none());
-        let first = history
-            .add("hello world", 1.5, "Tiny", None)
-            .unwrap()
-            .unwrap();
+        assert!(history.add("", 1.0, "Tiny").unwrap().is_none());
+        let first = history.add("hello world", 1.5, "Tiny").unwrap().unwrap();
         let second = history
-            .add("  three  short words ", 2.0, "Base", None)
+            .add("  three  short words ", 2.0, "Base")
             .unwrap()
             .unwrap();
         assert_eq!(second.word_count, 3);
@@ -256,57 +173,22 @@ mod tests {
         let ids: Vec<_> = reloaded.items().iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids, [second.id.as_str(), first.id.as_str()]);
         assert_eq!(reloaded.items()[1].transcript, "hello world");
-        assert_eq!(reloaded.stats().len(), 2);
         assert!(!dir.0.join("history.json.tmp").exists());
     }
 
     #[test]
-    fn delete_and_clear_remove_recordings_but_keep_stats() {
+    fn delete_and_clear_are_saved() {
         let dir = TempDir::new();
         let mut history = History::load(&dir.0);
-        let audio = dir.0.join("recordings").join("a.wav");
-        fs::create_dir_all(audio.parent().unwrap()).unwrap();
-        fs::write(&audio, b"RIFF").unwrap();
-
-        let kept = history.add("keep me", 1.0, "Tiny", None).unwrap().unwrap();
-        let item = history
-            .add("with audio", 1.0, "Tiny", Some(audio.clone()))
-            .unwrap()
-            .unwrap();
-        assert_eq!(history.audio_path(&item.id), Some(audio.clone()));
-        assert_eq!(history.audio_path(&kept.id), None);
+        history.add("keep me", 1.0, "Tiny").unwrap();
+        let item = history.add("delete me", 1.0, "Tiny").unwrap().unwrap();
 
         history.delete("no such id").unwrap();
         history.delete(&item.id).unwrap();
-        assert!(!audio.exists());
-        assert_eq!(history.audio_path(&item.id), None);
-
-        let reloaded = History::load(&dir.0);
-        assert_eq!(reloaded.items().len(), 1);
-        assert_eq!(reloaded.stats().len(), 2);
+        assert_eq!(History::load(&dir.0).items().len(), 1);
 
         history.clear().unwrap();
-        let reloaded = History::load(&dir.0);
-        assert!(reloaded.items().is_empty());
-        assert_eq!(reloaded.stats().len(), 2);
-    }
-
-    #[test]
-    fn stats_are_rebuilt_from_older_history_files() {
-        let dir = TempDir::new();
-        // An item saved before `audioPath` existed.
-        fs::write(
-            dir.0.join("history.json"),
-            r#"[{"id":"a","createdAt":5,"transcript":"hi there","durationSecs":1.0,"model":"Tiny","wordCount":2}]"#,
-        )
-        .unwrap();
-        let history = History::load(&dir.0);
-        assert_eq!(history.items()[0].audio_path, None);
-        let stats = serde_json::to_value(history.stats()).unwrap();
-        assert_eq!(
-            stats,
-            serde_json::json!([{"createdAt": 5, "wordCount": 2, "durationSecs": 1.0}])
-        );
+        assert!(History::load(&dir.0).items().is_empty());
     }
 
     #[test]
@@ -321,7 +203,7 @@ mod tests {
             fs::read_to_string(dir.0.join("history.json.corrupt")).unwrap(),
             "{ not json"
         );
-        history.add("fresh start", 1.0, "Tiny", None).unwrap();
+        history.add("fresh start", 1.0, "Tiny").unwrap();
         assert_eq!(History::load(&dir.0).items().len(), 1);
     }
 }

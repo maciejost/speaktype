@@ -99,32 +99,9 @@ export function formatDay(ms: number) {
   });
 }
 
-/** 1 → "1 transcription", 21 → "21 transcriptions" */
-export function plural(count: number, noun: string) {
-  return `${formatNumber(count)} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-export function countWords(text: string) {
-  return text.split(/\s+/).filter(Boolean).length;
-}
-
-/** "just now", "5m ago", "3h ago", "2d ago" */
-export function formatRelative(ms: number, now = Date.now()) {
-  const seconds = Math.max(0, Math.floor((now - ms) / 1000));
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86_400)}d ago`;
-}
-
 export function startOfDay(ms: number) {
   const d = new Date(ms);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-/** 1234 → "1.2K" */
-export function formatCompact(n: number) {
-  return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
 /** Speed tiers. */
@@ -143,13 +120,3 @@ export function accuracyTier(score: number) {
   if (score >= 7) return "Solid";
   return "Rough";
 }
-
-/** 130 → "130m", 1179 → "19.7h", 12000 → "200h". Hours once minutes get hard to read. */
-export function formatMinutesSaved(minutes: number) {
-  if (minutes < 1000) return `${formatNumber(minutes)}m`;
-  const hours = minutes / 60;
-  return `${formatNumber(hours < 100 ? Math.round(hours * 10) / 10 : Math.round(hours))}h`;
-}
-
-/** Typing speed used to estimate time saved. */
-export const TYPING_WORDS_PER_MINUTE = 40;

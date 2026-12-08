@@ -1,8 +1,8 @@
-import { Check, ChevronDown, Clock, Copy, Cpu, FileText, FolderOpen, Search, Timer, Trash2, Type } from "lucide-react";
+import { Check, ChevronDown, Clock, Copy, Cpu, FileText, Search, Timer, Trash2, TriangleAlert, Type } from "lucide-react";
 import { useMemo, useState } from "react";
-import { AudioPlayer } from "@/components/AudioPlayer";
 import {
   Button,
+  Callout,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -21,7 +21,7 @@ import { useStore } from "@/lib/store";
 import { groupHistory } from "./groupHistory";
 
 export function HistoryScreen() {
-  const { settings, activeHotkey } = useStore();
+  const { settings, status, activeHotkey } = useStore();
   const { items } = useHistory();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -47,6 +47,12 @@ export function HistoryScreen() {
           )
         }
       />
+
+      {status.hotkeyError && (
+        <div className="mb-6">
+          <Callout icon={TriangleAlert}>{status.hotkeyError}. Choose another hotkey in Settings.</Callout>
+        </div>
+      )}
 
       {items && items.length === 0 && (
         <Card>
@@ -87,7 +93,6 @@ export function HistoryScreen() {
                       expanded={expanded === item.id}
                       onToggle={() => setExpanded((id) => (id === item.id ? null : item.id))}
                       onDelete={() => setDeleting(item)}
-                      onReveal={() => run(api.revealHistoryAudio(item.id))}
                     />
                   ))}
                 </div>
@@ -102,7 +107,7 @@ export function HistoryScreen() {
         onClose={() => setClearing(false)}
         onConfirm={() => run(api.clearHistory())}
         title="Clear all history?"
-        description="This removes your saved transcripts and recordings. Your statistics are kept."
+        description="This removes all your saved transcripts."
         confirmLabel="Clear all"
       />
       <ConfirmDialog
@@ -110,11 +115,7 @@ export function HistoryScreen() {
         onClose={() => setDeleting(null)}
         onConfirm={() => deleting && run(api.deleteHistoryItem(deleting.id))}
         title="Delete transcript?"
-        description={
-          deleting?.audioPath
-            ? "This removes the transcript and its recording."
-            : "This removes the transcript from your history."
-        }
+        description="This removes the transcript from your history."
         confirmLabel="Delete"
       />
     </Page>
@@ -126,13 +127,11 @@ function HistoryCard({
   expanded,
   onToggle,
   onDelete,
-  onReveal,
 }: {
   item: HistoryItem;
   expanded: boolean;
   onToggle: () => void;
   onDelete: () => void;
-  onReveal: () => void;
 }) {
   const { copy, copiedKey } = useCopy();
   const copied = copiedKey === item.id;
@@ -163,21 +162,10 @@ function HistoryCard({
             {item.transcript}
           </p>
 
-          {item.audioPath && (
-            <div className="mt-4">
-              <AudioPlayer itemId={item.id} />
-            </div>
-          )}
-
           <div className="mt-4 flex items-center gap-2">
             <Button size="sm" icon={copied ? Check : Copy} onClick={() => copy(item.transcript, item.id)} className={cn(copied && "text-success")}>
               {copied ? "Copied" : "Copy"}
             </Button>
-            {item.audioPath && (
-              <Button size="sm" icon={FolderOpen} onClick={onReveal}>
-                Show in Finder
-              </Button>
-            )}
             <Button size="sm" variant="danger" icon={Trash2} onClick={onDelete}>
               Delete
             </Button>

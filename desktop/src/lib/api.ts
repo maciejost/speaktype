@@ -113,19 +113,7 @@ export interface HistoryItem {
   durationSecs: number;
   model: string;
   wordCount: number;
-  audioPath: string | null;
 }
-
-export interface StatsEntry {
-  createdAt: number;
-  wordCount: number;
-  durationSecs: number;
-}
-
-export type DictationState =
-  | { phase: "idle" }
-  | { phase: "recording"; startedAtMs: number }
-  | { phase: "transcribing" };
 
 export type PillState =
   | { phase: "idle" }
@@ -154,14 +142,10 @@ export const api = {
   deleteModel: (id: string) => invoke<void>("delete_model", { id }),
 
   getHistory: () => invoke<HistoryItem[]>("get_history"),
-  getStats: () => invoke<StatsEntry[]>("get_stats"),
   deleteHistoryItem: (id: string) => invoke<void>("delete_history_item", { id }),
   clearHistory: () => invoke<void>("clear_history"),
-  readHistoryAudio: (id: string) => invoke<ArrayBuffer>("read_history_audio", { id }),
-  revealHistoryAudio: (id: string) => invoke<void>("reveal_history_audio", { id }),
 
   toggleDictation: () => invoke<void>("toggle_dictation"),
-  getDictationState: () => invoke<DictationState>("get_dictation_state"),
 
   getPermissions: () => invoke<Permission[]>("get_permissions"),
   requestPermission: (kind: PermissionKind) => invoke<void>("request_permission", { kind }),
@@ -169,8 +153,6 @@ export const api = {
 
 
   openMainWindow: (route?: string) => invoke<void>("open_main_window", { route }),
-  hideTrayPanel: () => invoke<void>("hide_tray_panel"),
-  quitApp: () => invoke<void>("quit_app"),
 };
 
 /** Turns a rejected invoke into a readable message. */

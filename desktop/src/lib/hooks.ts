@@ -2,31 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import {
   api,
   type DeviceReport,
-  type DictationState,
   type EngineStatus,
   type HistoryItem,
   type Permission,
-  type StatsEntry,
 } from "./api";
 import { useTauriEvent } from "./useTauriEvent";
 
-/** History items and stats, kept fresh as dictations finish. */
+/** History items, kept fresh as dictations finish. */
 export function useHistory() {
   const [items, setItems] = useState<HistoryItem[]>();
-  const [stats, setStats] = useState<StatsEntry[]>([]);
-
-  const refresh = useCallback(async () => {
-    const [nextItems, nextStats] = await Promise.all([api.getHistory(), api.getStats()]);
-    setItems(nextItems);
-    setStats(nextStats);
-  }, []);
+  const refresh = useCallback(async () => setItems(await api.getHistory()), []);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
   useTauriEvent("history-changed", () => refresh());
 
-  return { items, stats, refresh };
+  return { items, refresh };
 }
 
 export function useEngineStatus() {
@@ -37,15 +29,6 @@ export function useEngineStatus() {
   }, [refresh]);
   useTauriEvent("engine-changed", () => refresh());
   return status;
-}
-
-export function useDictationState() {
-  const [state, setState] = useState<DictationState>({ phase: "idle" });
-  useEffect(() => {
-    api.getDictationState().then(setState);
-  }, []);
-  useTauriEvent<DictationState>("dictation-state", ({ payload }) => setState(payload));
-  return state;
 }
 
 export function useDeviceReport() {

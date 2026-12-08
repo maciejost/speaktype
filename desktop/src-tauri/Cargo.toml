@@ -33,7 +33,6 @@ futures-util = "0.3"
 tokio = { version = "1", features = ["fs", "io-util"] }
 regex = "1"
 uuid = { version = "1", features = ["v4"] }
-hound = "3"
 sysinfo = { version = "0.39", default-features = false, features = ["system"] }
 objc2 = "0.6"
 block2 = "0.6"

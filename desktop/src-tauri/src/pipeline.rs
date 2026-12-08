@@ -1,10 +1,6 @@
-//! Audio in, cleaned-up text out: shared by dictation and file transcription.
+//! Audio in, cleaned-up text out.
 
-use std::{
-    fmt,
-    path::{Path, PathBuf},
-    sync::MutexGuard,
-};
+use std::{fmt, sync::MutexGuard};
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -12,7 +8,7 @@ use crate::{
     AppState, LockExt,
     engine::Engine,
     history::{self, HistoryItem},
-    media, models, text,
+    models, text,
 };
 
 #[derive(Debug)]
@@ -95,18 +91,10 @@ pub fn run(
         return Err(Error::NoSpeech);
     }
 
-    // The WAV is written without holding the history lock, so the UI can still
-    // read history meanwhile.
-    let recordings_dir = state
-        .history
-        .lock_unpoisoned()
-        .recordings_dir()
-        .to_path_buf();
-    let audio_path = save_recording(&recordings_dir, samples);
     let added = state
         .history
         .lock_unpoisoned()
-        .add(&text, duration_secs, model.name, audio_path);
+        .add(&text, duration_secs, model.name);
     let _ = app.emit("history-changed", ());
 
     // Saving is best effort: the text is still returned if the disk write failed.
@@ -124,7 +112,6 @@ pub fn run(
         transcript: text,
         duration_secs,
         model: model.name.into(),
-        audio_path: None,
     }))
 }
 
@@ -137,17 +124,6 @@ fn lock_engine<'a>(state: &'a AppState, on_warming: &impl Fn(bool)) -> MutexGuar
     let engine = state.engine.lock_unpoisoned();
     on_warming(false);
     engine
-}
-
-fn save_recording(dir: &Path, samples: &[f32]) -> Option<PathBuf> {
-    let path = dir.join(format!("recording-{}.wav", history::now_ms()));
-    match media::write_wav(&path, samples) {
-        Ok(()) => Some(path),
-        Err(e) => {
-            eprintln!("[history] couldn't save recording: {e}");
-            None
-        }
-    }
 }
 
 #[cfg(test)]

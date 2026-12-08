@@ -3,19 +3,17 @@ import { useStore } from "@/lib/store";
 import { useTauriEvent } from "@/lib/useTauriEvent";
 import { NAV } from "./routes";
 import { useApplyTheme } from "@/lib/theme";
-import { DashboardScreen } from "@/screens/dashboard/DashboardScreen";
 import { DictionaryScreen } from "@/screens/dictionary/DictionaryScreen";
 import { HistoryScreen } from "@/screens/history/HistoryScreen";
 import { ModelsScreen } from "@/screens/models/ModelsScreen";
 import { OnboardingScreen } from "@/screens/onboarding/OnboardingScreen";
 import { SettingsScreen } from "@/screens/settings/SettingsScreen";
-import { StatisticsScreen } from "@/screens/statistics/StatisticsScreen";
 import type { Route } from "./routes";
 import { Sidebar } from "./Sidebar";
 
 export function App() {
   const { settings, models, updateSettings } = useStore();
-  const [route, setRoute] = useState<Route>("dashboard");
+  const [route, setRoute] = useState<Route>("history");
   // The menu bar panel can open a specific screen.
   useTauriEvent<string>("navigate", ({ payload }) => {
     if (NAV.some((item) => item.route === payload)) setRoute(payload as Route);
@@ -38,10 +36,8 @@ export function App() {
     <div className="flex h-full">
       <Sidebar route={route} onNavigate={setRoute} />
       <main key={route} className="h-full min-w-0 flex-1 animate-fade-in bg-app">
-        {route === "dashboard" && <DashboardScreen onNavigate={setRoute} />}
         {route === "history" && <HistoryScreen />}
         {route === "dictionary" && <DictionaryScreen />}
-        {route === "statistics" && <StatisticsScreen />}
         {route === "models" && <ModelsScreen />}
         {route === "settings" && <SettingsScreen />}
       </main>

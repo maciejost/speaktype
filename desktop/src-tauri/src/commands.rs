@@ -6,15 +6,15 @@
 //! blocking thread pool so it doesn't hold up other commands.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State, ipc::Response};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     AppState, LockExt,
     audio::{self, InputDevice},
     device::{self, DeviceInfo, Recommendation},
-    dictation::{DictationState, Event},
-    history::{HistoryItem, StatsEntry},
+    dictation::Event,
+    history::HistoryItem,
     models::ModelStatus,
     platform::{self, Permission, PermissionKind},
     settings::Settings,
@@ -214,11 +214,6 @@ pub async fn get_history(state: State<'_, AppState>) -> CommandResult<Vec<Histor
 }
 
 #[tauri::command]
-pub async fn get_stats(state: State<'_, AppState>) -> CommandResult<Vec<StatsEntry>> {
-    Ok(state.history.lock_unpoisoned().stats().to_vec())
-}
-
-#[tauri::command]
 pub async fn delete_history_item(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -236,34 +231,6 @@ pub async fn clear_history(app: AppHandle, state: State<'_, AppState>) -> Comman
     Ok(())
 }
 
-/// Returns the WAV bytes of an item's recording for playback.
-#[tauri::command]
-pub async fn read_history_audio(state: State<'_, AppState>, id: String) -> CommandResult<Response> {
-    let path = state
-        .history
-        .lock_unpoisoned()
-        .audio_path(&id)
-        .ok_or("The recording for this transcript is missing")?;
-    let bytes = tokio::fs::read(path).await.map_err(|e| e.to_string())?;
-    Ok(Response::new(bytes))
-}
-
-#[tauri::command]
-pub async fn reveal_history_audio(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> CommandResult<()> {
-    let path = state
-        .history
-        .lock_unpoisoned()
-        .audio_path(&id)
-        .ok_or("The recording for this transcript is missing")?;
-    app.opener()
-        .reveal_item_in_dir(path)
-        .map_err(|e| e.to_string())
-}
-
 // ---- Dictation ----
 
 /// Starts or stops recording, as if the hotkey was pressed in toggle mode.
@@ -271,11 +238,6 @@ pub async fn reveal_history_audio(
 pub async fn toggle_dictation(state: State<'_, AppState>) -> CommandResult<()> {
     state.controller.send(Event::Toggle);
     Ok(())
-}
-
-#[tauri::command]
-pub async fn get_dictation_state(state: State<'_, AppState>) -> CommandResult<DictationState> {
-    Ok(state.dictation_state.lock_unpoisoned().clone())
 }
 
 // ---- Permissions ----
@@ -306,17 +268,5 @@ pub async fn open_permission_settings(app: AppHandle, kind: PermissionKind) -> C
 #[tauri::command]
 pub async fn open_main_window(app: AppHandle, route: Option<String>) -> CommandResult<()> {
     tray::open_main_window(&app, route.as_deref());
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn hide_tray_panel(app: AppHandle) -> CommandResult<()> {
-    tray::hide_panel(&app);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn quit_app(app: AppHandle) -> CommandResult<()> {
-    app.exit(0);
     Ok(())
 }

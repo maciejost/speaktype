@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   accuracyTier,
-  countWords,
   formatBytes,
   formatClock,
   formatDuration,
-  formatMinutesSaved,
   formatLanguages,
   formatModelSize,
-  formatRelative,
   hotkeyParts,
   speedTier,
   startOfDay,
@@ -22,10 +19,6 @@ describe("durations and sizes", () => {
     expect(formatDuration(12)).toBe("12s");
     expect(formatDuration(95)).toBe("1m 35s");
     expect(formatDuration(4500)).toBe("1h 15m");
-    expect(formatMinutesSaved(999)).toBe("999m");
-    expect(formatMinutesSaved(1179)).toBe("19.7h");
-    expect(formatMinutesSaved(1200)).toBe("20h");
-    expect(formatMinutesSaved(12000)).toBe("200h");
   });
 
   it("formats model and byte sizes", () => {
@@ -37,17 +30,8 @@ describe("durations and sizes", () => {
   });
 });
 
-describe("relative times", () => {
+describe("days", () => {
   const now = new Date(2026, 8, 17, 12, 0, 0).getTime();
-  it("describes how long ago", () => {
-    expect(formatRelative(now - 10_000, now)).toBe("just now");
-    expect(formatRelative(now - 5 * 60_000, now)).toBe("5m ago");
-    expect(formatRelative(now - 3 * 3_600_000, now)).toBe("3h ago");
-    expect(formatRelative(now - 2 * 86_400_000, now)).toBe("2d ago");
-    // Clock skew into the future doesn't produce negative values.
-    expect(formatRelative(now + 60_000, now)).toBe("just now");
-  });
-
   it("finds the start of the local day", () => {
     expect(startOfDay(now)).toBe(new Date(2026, 8, 17).getTime());
   });
@@ -68,12 +52,7 @@ describe("models", () => {
   });
 });
 
-describe("text", () => {
-  it("counts words", () => {
-    expect(countWords("")).toBe(0);
-    expect(countWords("  hello   world \n again ")).toBe(3);
-  });
-
+describe("hotkeys", () => {
   it("splits single-modifier and combined hotkeys", () => {
     expect(hotkeyParts("Fn")).toEqual(["fn"]);
     expect(hotkeyParts("RightCommand")).toEqual(["Right ⌘"]);

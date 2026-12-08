@@ -4,8 +4,7 @@
   "description": "Permissions for the main window and the recorder pill",
   "windows": [
     "main",
-    "pill",
-    "tray"
+    "pill"
   ],
   "permissions": [
     "core:default",

@@ -9,7 +9,6 @@ const item = (id: string, createdAt: number, transcript = id): HistoryItem => ({
   durationSecs: 1,
   model: "Tiny",
   wordCount: 1,
-  audioPath: null,
 });
 
 describe("groupHistory", () => {

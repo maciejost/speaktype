@@ -20,7 +20,6 @@ use std::{
     time::Duration,
 };
 
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -50,15 +49,11 @@ const NO_SPEECH_MESSAGE: Duration = Duration::from_millis(1500);
 const STOPPING_MESSAGE: Duration = Duration::from_millis(800);
 const COPIED_MESSAGE: Duration = Duration::from_millis(2500);
 
-/// Broadcast to the UI as `dictation-state`.
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "phase", rename_all = "camelCase")]
+/// What the menu bar icon shows.
+#[derive(Debug, Clone, Copy)]
 pub enum DictationState {
     Idle,
-    #[serde(rename_all = "camelCase")]
-    Recording {
-        started_at_ms: u64,
-    },
+    Recording,
     Transcribing,
 }
 
@@ -389,7 +384,7 @@ impl Session {
                 };
                 self.set_cancel_key(true);
                 self.show(PillState::Recording { started_at_ms });
-                self.broadcast(DictationState::Recording { started_at_ms });
+                self.broadcast(DictationState::Recording);
                 // Load the model while the user speaks, so it's ready on release.
                 self.state().warm_up(&self.app, &settings.selected_model);
             }
@@ -533,9 +528,7 @@ impl Session {
     }
 
     fn broadcast(&self, state: DictationState) {
-        let _ = self.app.emit("dictation-state", &state);
-        crate::tray::show_state(&self.app, &state);
-        *self.state().dictation_state.lock_unpoisoned() = state;
+        crate::tray::show_state(&self.app, state);
     }
 
     /// Escape is only claimed while a dictation is active, so other apps keep it otherwise.

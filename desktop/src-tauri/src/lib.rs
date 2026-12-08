@@ -4,7 +4,6 @@ mod device;
 mod dictation;
 mod engine;
 mod history;
-mod media;
 mod models;
 mod paste;
 mod pill;
@@ -20,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 use crate::{
     device::DeviceInfo,
-    dictation::{Controller, DictationState, Event},
+    dictation::{Controller, Event},
     engine::Engine,
     history::History,
     models::{ModelInfo, ModelStore},
@@ -60,7 +59,6 @@ pub(crate) struct AppState {
     pub engine_loading: Mutex<Option<String>>,
     pub history: Mutex<History>,
     pub controller: Controller,
-    pub dictation_state: Mutex<DictationState>,
     /// Set when the saved hotkey couldn't be registered at launch.
     pub hotkey_error: Mutex<Option<String>>,
     device: OnceLock<DeviceInfo>,
@@ -182,7 +180,6 @@ pub fn run() {
                 engine_loading: Mutex::new(None),
                 history: Mutex::new(history),
                 controller: Controller::spawn(app.handle().clone())?,
-                dictation_state: Mutex::new(DictationState::Idle),
                 hotkey_error: Mutex::new(None),
                 device: OnceLock::new(),
             });
@@ -215,17 +212,12 @@ pub fn run() {
             tray::build(app.handle(), show_tray_icon)?;
             Ok(())
         })
-        .on_window_event(|window, event| match (window.label(), event) {
-            // Closing the main window keeps SpeakType running in the tray.
-            ("main", WindowEvent::CloseRequested { api, .. }) => {
+        .on_window_event(|window, event| {
+            // Closing the main window keeps SpeakType running in the menu bar.
+            if let ("main", WindowEvent::CloseRequested { api, .. }) = (window.label(), event) {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            // The menu bar panel behaves like a popover: it closes when you click elsewhere.
-            (tray::PANEL_LABEL, WindowEvent::Focused(false)) => {
-                tray::panel_blurred(window.app_handle())
-            }
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
@@ -239,19 +231,13 @@ pub fn run() {
             commands::cancel_download,
             commands::delete_model,
             commands::get_history,
-            commands::get_stats,
             commands::delete_history_item,
             commands::clear_history,
-            commands::read_history_audio,
-            commands::reveal_history_audio,
             commands::toggle_dictation,
-            commands::get_dictation_state,
             commands::get_permissions,
             commands::request_permission,
             commands::open_permission_settings,
             commands::open_main_window,
-            commands::hide_tray_panel,
-            commands::quit_app,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SpeakType");

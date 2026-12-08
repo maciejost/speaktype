@@ -236,7 +236,7 @@
 
 /* ---- Type scale: the only font sizes in the app ---- */
 
-/* Onboarding titles and the dashboard word count. */
+/* Onboarding titles. */
 @utility type-display {
   font-size: 44px;
   line-height: 48px;
