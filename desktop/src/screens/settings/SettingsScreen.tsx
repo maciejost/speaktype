@@ -11,6 +11,7 @@ import {
   RotateCw,
   Shield,
   Sun,
+  SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -140,6 +141,18 @@ function GeneralTab() {
           }
         >
           <Switch checked={settings.restoreClipboard} onChange={(restoreClipboard) => save({ restoreClipboard })} />
+        </SettingRow>
+        <SettingRow
+          icon={SquareTerminal}
+          tone="neutral"
+          label="Send til herdr"
+          description={
+            settings.sendToHerdr
+              ? "Når en terminal er fremst og herdr kjører, skrives teksten rett i panen som har fokus."
+              : "Teksten limes inn eller kopieres som ellers, også i herdr."
+          }
+        >
+          <Switch checked={settings.sendToHerdr} onChange={(sendToHerdr) => save({ sendToHerdr })} />
         </SettingRow>
         <SettingRow
           icon={PanelBottom}

@@ -42,6 +42,8 @@ pub struct Settings {
     /// Input device id from cpal, or empty for the system default.
     pub input_device: String,
     pub restore_clipboard: bool,
+    /// Type into herdr's focused pane when a terminal is in front, instead of pasting.
+    pub send_to_herdr: bool,
     pub always_show_pill: bool,
     pub show_tray_icon: bool,
     pub dictionary: Vec<DictionaryEntry>,
@@ -57,6 +59,7 @@ impl Default for Settings {
             language: "auto".to_string(),
             input_device: String::new(),
             restore_clipboard: true,
+            send_to_herdr: true,
             always_show_pill: false,
             show_tray_icon: true,
             dictionary: Vec::new(),
@@ -185,6 +188,7 @@ mod tests {
             "language",
             "inputDevice",
             "restoreClipboard",
+            "sendToHerdr",
             "alwaysShowPill",
             "showTrayIcon",
             "dictionary",

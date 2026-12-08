@@ -20,6 +20,8 @@ export interface Settings {
   language: string;
   inputDevice: string;
   restoreClipboard: boolean;
+  /** Type into herdr's focused pane when a terminal is in front. */
+  sendToHerdr: boolean;
   alwaysShowPill: boolean;
   showTrayIcon: boolean;
   dictionary: DictionaryEntry[];
