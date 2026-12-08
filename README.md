@@ -53,7 +53,24 @@ Then:
 cd desktop
 npm install
 npm run app        # run with live reload
-npm run app:build  # build BM Speak.app and a .dmg into src-tauri/target/release/bundle
+npm run app:build  # build src-tauri/target/release/bundle/macos/BM Speak.app
+npm run app:zip    # the same, plus BM Speak.zip next to it for sharing
+```
+
+## Install
+
+There's no `.dmg`. Put `BM Speak.app` in `~/Applications` (your own Applications folder, no admin rights needed) and open it:
+
+```sh
+mkdir -p ~/Applications
+cp -R "src-tauri/target/release/bundle/macos/BM Speak.app" ~/Applications/
+open ~/Applications/"BM Speak.app"
+```
+
+From the zip: double-click it, then move `BM Speak.app` to `~/Applications`. The app isn't signed by Apple, so a downloaded copy is blocked the first time. Allow it under **System Settings → Privacy & Security → Open Anyway**, or clear the download flag:
+
+```sh
+xattr -dr com.apple.quarantine ~/Applications/"BM Speak.app"
 ```
 
 ## Check

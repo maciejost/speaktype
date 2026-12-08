@@ -46,8 +46,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "app",
-      "dmg"
+      "app"
     ],
     "category": "Productivity",
     "shortDescription": "Offline voice dictation",

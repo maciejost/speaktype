@@ -6,6 +6,7 @@
   "scripts": {
     "app": "tauri dev",
     "app:build": "tauri build",
+    "app:zip": "tauri build && cd src-tauri/target/release/bundle/macos && rm -f \"BM Speak.zip\" && ditto -c -k --keepParent \"BM Speak.app\" \"BM Speak.zip\"",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
