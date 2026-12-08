@@ -25,6 +25,11 @@ const EDITORS_WITH_TERMINAL: &[&str] = &[
     "com.todesktop.230313mzl4w4u92",
 ];
 
+/// A terminal emulator is in front.
+pub fn terminal_app_in_front() -> bool {
+    frontmost_bundle_id().is_some_and(|id| TERMINAL_APPS.contains(&id.as_str()))
+}
+
 /// A terminal emulator, or an editor that may have its terminal focused, is in front.
 pub fn any_terminal_in_front() -> bool {
     frontmost_bundle_id().is_some_and(|id| {

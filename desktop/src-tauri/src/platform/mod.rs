@@ -9,6 +9,7 @@ use enigo::{Direction, Enigo, Key, Keyboard};
 use serde::{Deserialize, Serialize};
 use tauri::{TitleBarStyle, WebviewWindow};
 
+pub use frontmost::terminal_app_in_front;
 pub use hotkey::MODIFIER_HOTKEYS;
 pub use permissions::{
     can_simulate_input, permission_settings_url, permissions, request_permission,

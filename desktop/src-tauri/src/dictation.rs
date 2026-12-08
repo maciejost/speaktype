@@ -1,4 +1,4 @@
-//! The dictation state machine: hotkey, record, transcribe, paste.
+//! The dictation state machine: hotkey, record, transcribe, paste (or send to herdr).
 //!
 //! All events go through one controller thread, so the session state has a
 //! single owner and events are handled in the order they were sent, including
@@ -12,6 +12,7 @@
 use std::{
     mem,
     panic::{self, AssertUnwindSafe},
+    path::PathBuf,
     sync::{
         Arc, Mutex,
         mpsc::{self, Sender},
@@ -26,8 +27,9 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use crate::{
     AppState, LockExt,
     audio::{Captured, Recording},
+    herdr,
     history::now_ms,
-    paste::Paster,
+    paste::{HerdrDelivery, Paster},
     pill::{self, PillState},
     pipeline,
     platform::{self, HotkeyEvent},
@@ -42,12 +44,17 @@ pub const FALLBACK_HOTKEY: &str = "Ctrl+Shift+Space";
 const TRANSCRIBING: &str = "Transkriberer…";
 const STOPPING: &str = "Stopper transkribering…";
 const COPIED: &str = "Kopiert – trykk ⌘V for å lime inn";
+const SENDING_TO_HERDR: &str = "Sender til herdr…";
+const SENT_TO_HERDR: &str = "Sendt til herdr";
 
 /// How long status messages stay in the pill.
 const ERROR_MESSAGE: Duration = Duration::from_millis(2000);
 const NO_SPEECH_MESSAGE: Duration = Duration::from_millis(1500);
 const STOPPING_MESSAGE: Duration = Duration::from_millis(800);
 const COPIED_MESSAGE: Duration = Duration::from_millis(2500);
+const SENT_MESSAGE: Duration = Duration::from_millis(1200);
+/// Longer than herdr gets to answer, so the result usually replaces it.
+const SENDING_MESSAGE: Duration = Duration::from_millis(3000);
 
 /// What the menu bar icon shows.
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +86,8 @@ pub enum Event {
     },
     /// Settings changed: the pill may need to appear, hide or move.
     RefreshPill,
+    /// Text sent toward herdr landed somewhere.
+    HerdrDelivered(HerdrDelivery),
 }
 
 type Outcome = Result<String, pipeline::Error>;
@@ -229,7 +238,10 @@ impl Controller {
         let mut session = Session {
             app,
             controller: controller.clone(),
-            paster: Paster::spawn(),
+            paster: Paster::spawn({
+                let controller = controller.clone();
+                move |delivery| controller.send(Event::HerdrDelivered(delivery))
+            }),
             phase: Phase::Idle,
             hotkey_down: false,
             owns_cancel_key: false,
@@ -342,6 +354,7 @@ impl Session {
                     self.go_idle();
                 }
             }
+            Event::HerdrDelivered(delivery) => self.herdr_delivered(delivery),
             Event::RefreshPill => {
                 if matches!(self.phase, Phase::Idle) {
                     pill::place(&self.app);
@@ -459,15 +472,7 @@ impl Session {
 
         match outcome {
             Ok(_) if cancelled => self.go_idle(),
-            Ok(text) if !platform::can_simulate_input() => {
-                self.paster.copy(text);
-                self.flash(COPIED, COPIED_MESSAGE);
-            }
-            Ok(text) => {
-                self.go_idle();
-                let restore = self.state().settings().restore_clipboard;
-                self.paster.paste(text, restore);
-            }
+            Ok(text) => self.deliver(text),
             Err(e) => {
                 if let Some(detail) = e.detail() {
                     eprintln!("[dictation] {detail}");
@@ -478,6 +483,46 @@ impl Session {
                 };
                 self.flash(e.message(), duration);
             }
+        }
+    }
+
+    /// Sends a transcript to herdr when a terminal is in front and herdr is
+    /// running, and otherwise pastes it, or copies it without Accessibility.
+    fn deliver(&mut self, text: String) {
+        let can_simulate = platform::can_simulate_input();
+        let restore = self.state().settings().restore_clipboard;
+        if let Some(socket) = self.herdr_socket() {
+            self.flash(SENDING_TO_HERDR, SENDING_MESSAGE);
+            self.paster
+                .send_to_herdr(text, socket, restore, can_simulate);
+        } else if can_simulate {
+            self.go_idle();
+            self.paster.paste(text, restore);
+        } else {
+            self.paster.copy(text);
+            self.flash(COPIED, COPIED_MESSAGE);
+        }
+    }
+
+    fn herdr_socket(&self) -> Option<PathBuf> {
+        if !self.state().settings().send_to_herdr || !platform::terminal_app_in_front() {
+            return None;
+        }
+        herdr::find_socket(&self.app.path().home_dir().ok()?)
+    }
+
+    fn herdr_delivered(&mut self, delivery: HerdrDelivery) {
+        let showing_message = matches!(self.phase, Phase::Message { .. });
+        // A newer dictation has the pill.
+        if !showing_message && !matches!(self.phase, Phase::Idle) {
+            return;
+        }
+        match delivery {
+            HerdrDelivery::Sent if showing_message => self.flash(SENT_TO_HERDR, SENT_MESSAGE),
+            HerdrDelivery::Pasted if showing_message => self.go_idle(),
+            // The user needs to know to paste, even after "Sending" timed out.
+            HerdrDelivery::Copied => self.flash(COPIED, COPIED_MESSAGE),
+            HerdrDelivery::Sent | HerdrDelivery::Pasted => {}
         }
     }
 
