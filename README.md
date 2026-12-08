@@ -9,7 +9,21 @@ It works **without Accessibility access**, which managed Macs often block:
 | Hotkey | fn (or any single modifier key) | ⌃⇧Space, or any custom shortcut |
 | Result | Pasted into the focused app | Copied to the clipboard; press ⌘V |
 
-SpeakType checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart. Microphone access is always required.
+SpeakType checks this automatically. If Accessibility is granted later, it switches back to fn and auto-paste without a restart.
+
+## Permissions
+
+SpeakType doesn't need any privacy settings changed, admin rights or MDM exceptions:
+
+| Permission | Needed? |
+| --- | --- |
+| Microphone | Yes. macOS asks the first time you dictate; just click **Allow**. |
+| Accessibility | No. Optional, for fn and auto-paste. |
+| Input Monitoring | No |
+| Screen Recording, Full Disk Access, Automation | No |
+| Admin password | No. Drag the app to Applications, or run it from anywhere. |
+
+It doesn't go online either, except to download a speech model when you ask it to.
 
 ## Build
 
