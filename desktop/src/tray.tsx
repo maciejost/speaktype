@@ -5,11 +5,6 @@ import { StoreProvider } from "@/lib/store";
 import { TrayPanel } from "@/tray/TrayPanel";
 import "@/styles/globals.css";
 
-if (import.meta.env.DEV) {
-  const { installBrowserPreview } = await import("@/dev/browserPreview");
-  installBrowserPreview();
-}
-
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ToastProvider>

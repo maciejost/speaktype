@@ -44,8 +44,6 @@ npm run app        # run with live reload
 npm run app:build  # build SpeakType.app and a .dmg into src-tauri/target/release/bundle
 ```
 
-To design screens without the native app, run `npm run dev` and open http://localhost:1420. The UI uses sample data (add `?theme=dark` or `?onboarding=1`).
-
 ## Check
 
 ```sh
