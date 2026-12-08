@@ -1,17 +1,3 @@
-# Xcode
-build/
-DerivedData/
-*.xcodeproj/xcuserdata/
-*.xcworkspace/xcuserdata/
-*.xcscmblueprint
-*.xccheckout
-
-# Swift Package Manager
-.swiftpm/
-.build/
-Packages/
-Package.resolved
-
 # Distribution
 dist/
 *.dmg

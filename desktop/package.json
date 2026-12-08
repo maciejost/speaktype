@@ -10,8 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "release": "node scripts/release.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.1",
