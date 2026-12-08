@@ -12,7 +12,10 @@
 use std::{
     mem,
     panic::{self, AssertUnwindSafe},
-    sync::mpsc::{self, Sender},
+    sync::{
+        Arc, Mutex,
+        mpsc::{self, Sender},
+    },
     thread,
     time::Duration,
 };
@@ -33,14 +36,19 @@ use crate::{
 };
 
 const CANCEL_KEY: &str = "Escape";
+/// Used instead of a single-modifier hotkey like Fn while simulated input isn't
+/// allowed (macOS without Accessibility), since those need an event tap.
+pub const FALLBACK_HOTKEY: &str = "Ctrl+Shift+Space";
 
 const TRANSCRIBING: &str = "Transcribing...";
 const STOPPING: &str = "Stopping transcription...";
+const COPIED: &str = "Copied, press ⌘V to paste";
 
 /// How long status messages stay in the pill.
 const ERROR_MESSAGE: Duration = Duration::from_millis(2000);
 const NO_SPEECH_MESSAGE: Duration = Duration::from_millis(1500);
 const STOPPING_MESSAGE: Duration = Duration::from_millis(800);
+const COPIED_MESSAGE: Duration = Duration::from_millis(2500);
 
 /// Broadcast to the UI as `dictation-state`.
 #[derive(Debug, Clone, Serialize)]
@@ -198,15 +206,31 @@ impl Phase {
     }
 }
 
+/// The hotkey to listen for: `saved`, unless it's a single-modifier key that
+/// can't be listened for without simulated-input permission.
+pub fn effective_hotkey(saved: &str, can_simulate_input: bool) -> &str {
+    if !can_simulate_input && platform::MODIFIER_HOTKEYS.contains(&saved) {
+        FALLBACK_HOTKEY
+    } else {
+        saved
+    }
+}
+
 #[derive(Clone)]
 pub struct Controller {
     tx: Sender<Event>,
+    /// The hotkey actually registered, which may be [`FALLBACK_HOTKEY`]
+    /// rather than the saved one. Held while registering, so changes don't interleave.
+    registered: Arc<Mutex<Option<String>>>,
 }
 
 impl Controller {
     pub fn spawn(app: AppHandle) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
-        let controller = Self { tx };
+        let controller = Self {
+            tx,
+            registered: Arc::new(Mutex::new(None)),
+        };
         let mut session = Session {
             app,
             controller: controller.clone(),
@@ -234,29 +258,27 @@ impl Controller {
         let _ = self.tx.send(event);
     }
 
-    /// Registers the user's hotkey, replacing `previous` if given. Single
-    /// modifier keys like "Fn" use the platform's own listener.
+    /// Registers the user's hotkey in place of whatever is registered now.
+    /// Single modifier keys like "Fn" use the platform's own listener, or
+    /// [`FALLBACK_HOTKEY`] when that isn't allowed.
     ///
     /// Waits on the main thread, and must not be called from a shortcut
     /// handler: the plugin holds its lock while handlers run.
-    pub fn register_hotkey(
-        &self,
-        app: &AppHandle,
-        hotkey: &str,
-        previous: Option<&str>,
-    ) -> Result<(), String> {
+    pub fn register_hotkey(&self, app: &AppHandle, hotkey: &str) -> Result<(), String> {
+        let hotkey = effective_hotkey(hotkey, platform::can_simulate_input());
+        let mut registered = self.registered.lock_unpoisoned();
         let shortcuts = app.global_shortcut();
-        if let Some(previous) = previous {
-            if platform::MODIFIER_HOTKEYS.contains(&previous) {
+        if let Some(previous) = registered.take() {
+            if platform::MODIFIER_HOTKEYS.contains(&previous.as_str()) {
                 platform::stop_modifier_hotkey();
             } else {
-                let _ = shortcuts.unregister(previous);
+                let _ = shortcuts.unregister(previous.as_str());
             }
         }
 
         let controller = self.clone();
         if platform::MODIFIER_HOTKEYS.contains(&hotkey) {
-            return platform::start_modifier_hotkey(
+            platform::start_modifier_hotkey(
                 hotkey,
                 Box::new(move |event| {
                     controller.send(match event {
@@ -265,16 +287,33 @@ impl Controller {
                         HotkeyEvent::Interrupted => Event::HotkeyInterrupted,
                     })
                 }),
-            );
+            )?;
+        } else {
+            shortcuts
+                .on_shortcut(hotkey, move |_, _, event| {
+                    controller.send(match event.state {
+                        ShortcutState::Pressed => Event::HotkeyDown,
+                        ShortcutState::Released => Event::HotkeyUp,
+                    });
+                })
+                .map_err(|e| format!("Couldn't register {hotkey}: {e}"))?;
         }
-        shortcuts
-            .on_shortcut(hotkey, move |_, _, event| {
-                controller.send(match event.state {
-                    ShortcutState::Pressed => Event::HotkeyDown,
-                    ShortcutState::Released => Event::HotkeyUp,
-                });
-            })
-            .map_err(|e| format!("Couldn't register {hotkey}: {e}"))
+        *registered = Some(hotkey.to_string());
+        Ok(())
+    }
+
+    /// The hotkey that's listened for right now, if any.
+    pub fn active_hotkey(&self) -> Option<String> {
+        self.registered.lock_unpoisoned().clone()
+    }
+
+    /// Re-registers `saved` if a change in permissions changes which hotkey should be used.
+    pub fn refresh_hotkey(&self, app: &AppHandle, saved: &str) -> Result<bool, String> {
+        let wanted = effective_hotkey(saved, platform::can_simulate_input());
+        if self.active_hotkey().as_deref() == Some(wanted) {
+            return Ok(false);
+        }
+        self.register_hotkey(app, saved).map(|()| true)
     }
 }
 
@@ -427,12 +466,15 @@ impl Session {
         }
 
         match outcome {
+            Ok(_) if cancelled => self.go_idle(),
+            Ok(text) if !platform::can_simulate_input() => {
+                self.paster.copy(text);
+                self.flash(COPIED, COPIED_MESSAGE);
+            }
             Ok(text) => {
                 self.go_idle();
-                if !cancelled {
-                    let restore = self.state().settings().restore_clipboard;
-                    self.paster.paste(text, restore);
-                }
+                let restore = self.state().settings().restore_clipboard;
+                self.paster.paste(text, restore);
             }
             Err(e) => {
                 if let Some(detail) = e.detail() {
@@ -675,5 +717,15 @@ mod tests {
             run(Activity::Idle, mode, &[Input::Escape]),
             [Action::Nothing]
         );
+    }
+
+    #[test]
+    fn modifier_hotkeys_fall_back_without_simulated_input() {
+        for &modifier in platform::MODIFIER_HOTKEYS {
+            assert_eq!(effective_hotkey(modifier, false), FALLBACK_HOTKEY);
+            assert_eq!(effective_hotkey(modifier, true), modifier);
+        }
+        assert_eq!(effective_hotkey("Alt+Space", false), "Alt+Space");
+        assert_eq!(effective_hotkey("Alt+Space", true), "Alt+Space");
     }
 }

@@ -65,11 +65,8 @@ pub struct Settings {
     pub always_show_pill: bool,
     pub pill_position: PillPosition,
     pub show_tray_icon: bool,
-    pub auto_update: bool,
     pub dictionary: Vec<DictionaryEntry>,
     pub has_completed_onboarding: bool,
-    /// Set once SpeakType 1's data has been brought over, so it only happens once.
-    pub has_imported_v1: bool,
     /// Set once the app has sent a new user to AI Models, so it only happens once.
     pub has_shown_model_prompt: bool,
 }
@@ -90,10 +87,8 @@ impl Default for Settings {
             always_show_pill: false,
             pill_position: PillPosition::BottomCenter,
             show_tray_icon: true,
-            auto_update: true,
             dictionary: Vec::new(),
             has_completed_onboarding: false,
-            has_imported_v1: false,
             has_shown_model_prompt: false,
         }
     }
@@ -108,11 +103,6 @@ impl SettingsStore {
         Self {
             path: config_dir.join("settings.json"),
         }
-    }
-
-    /// Whether settings have ever been saved here, i.e. this isn't a fresh install.
-    pub fn exists(&self) -> bool {
-        self.path.exists()
     }
 
     /// Reads settings, falling back to defaults if the file is missing or unreadable.
@@ -238,7 +228,6 @@ mod tests {
             "alwaysShowPill",
             "pillPosition",
             "showTrayIcon",
-            "autoUpdate",
             "dictionary",
             "hasCompletedOnboarding",
             "hasShownModelPrompt",

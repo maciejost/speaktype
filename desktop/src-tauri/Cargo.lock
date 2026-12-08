@@ -4238,7 +4238,6 @@ dependencies = [
  "hound",
  "objc2",
  "objc2-foundation",
- "plist",
  "regex",
  "reqwest 0.12.28",
  "serde",
@@ -4254,7 +4253,6 @@ dependencies = [
  "transcribe-rs",
  "uuid",
  "whisper-rs",
- "x11rb",
 ]
 
 [[package]]
@@ -5811,7 +5809,6 @@ version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2088172d00f936c348d6a72f488dc2660ab3f507263a195df308a3c2383229f6"
 dependencies = [
- "libc",
  "whisper-rs-sys",
 ]
 

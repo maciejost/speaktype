@@ -41,30 +41,14 @@ pub fn detect() -> DeviceInfo {
         .unwrap_or_else(|| "this computer".into());
     let ram_gb = (system.total_memory() as f64 / 1024f64.powi(3)).round() as u32;
     let cores = System::physical_core_count().unwrap_or(4);
-    let backend = gpu_backend();
-    let summary = match backend {
-        Some(backend) => format!("{chip} · {ram_gb} GB · {backend}"),
-        None => format!("{chip} · {ram_gb} GB"),
-    };
+    let summary = format!("{chip} · {ram_gb} GB · Metal");
     DeviceInfo {
-        performance_tier: performance_tier(&chip, cores, backend.is_some()),
+        performance_tier: performance_tier(&chip, cores, true),
         chip,
         ram_gb,
         cores,
-        gpu: backend.is_some(),
+        gpu: true,
         summary,
-    }
-}
-
-fn gpu_backend() -> Option<&'static str> {
-    if cfg!(target_os = "macos") {
-        Some("Metal")
-    } else if cfg!(feature = "cuda") {
-        Some("CUDA")
-    } else if cfg!(feature = "vulkan") {
-        Some("Vulkan")
-    } else {
-        None
     }
 }
 

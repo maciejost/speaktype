@@ -4,7 +4,6 @@ mod device;
 mod dictation;
 mod engine;
 mod history;
-mod legacy;
 mod media;
 mod models;
 mod paste;
@@ -132,8 +131,6 @@ pub(crate) struct AppState {
     /// Set when the saved hotkey couldn't be registered at launch.
     pub hotkey_error: Mutex<Option<String>>,
     device: OnceLock<DeviceInfo>,
-    /// What was brought over from SpeakType 1 at first launch, until the UI has shown it.
-    pub legacy_import: Mutex<Option<legacy::ImportSummary>>,
 }
 
 impl AppState {
@@ -200,41 +197,31 @@ impl AppState {
     }
 }
 
-/// Brings over what SpeakType 1 saved on this computer, once.
-///
-/// Settings only come across on a fresh install: someone who already set
-/// SpeakType 2 up keeps their own. Either way this is recorded in settings, so
-/// it never runs twice. Failures are logged and the app starts without the old data.
-fn import_speaktype1(
-    app: &AppHandle,
-    store: &SettingsStore,
-    settings: &mut Settings,
-    history: &mut History,
-    fresh_install: bool,
-) -> Option<legacy::ImportSummary> {
-    if settings.has_imported_v1 {
-        return None;
+/// How often to check whether Accessibility was granted while it's missing.
+const PERMISSION_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// While simulated input isn't allowed, waits for it to be, then switches from
+/// the fallback shortcut back to the saved single-modifier hotkey.
+fn watch_simulated_input(app: &AppHandle) {
+    if platform::can_simulate_input() {
+        return;
     }
-    let path = legacy::preferences_path(&app.path().home_dir().ok()?)?;
-    let data = match legacy::V1Data::read(&path) {
-        Ok(data) => data?,
-        Err(e) => {
-            eprintln!("[legacy] {e}");
-            return None;
-        }
-    };
-    let summary = match legacy::import_all(&data, settings, history, fresh_install) {
-        Ok(summary) => summary,
-        Err(e) => {
-            eprintln!("[legacy] couldn't import history: {e}");
-            return None;
-        }
-    };
-    settings.has_imported_v1 = true;
-    if let Err(e) = store.save(settings) {
-        eprintln!("[legacy] couldn't save imported settings: {e}");
+    while !platform::can_simulate_input() {
+        std::thread::sleep(PERMISSION_POLL);
     }
-    (!summary.is_empty()).then_some(summary)
+    let state = app.state::<AppState>();
+    match state
+        .controller
+        .refresh_hotkey(app, &state.settings().hotkey)
+    {
+        Ok(true) => *state.hotkey_error.lock_unpoisoned() = None,
+        Ok(false) => {}
+        Err(e) => {
+            eprintln!("[hotkey] {e}");
+            *state.hotkey_error.lock_unpoisoned() = Some(e);
+        }
+    }
+    let _ = app.emit("status-changed", ());
 }
 
 pub fn run() {
@@ -248,28 +235,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             engine::silence_logs();
-            for dir in [app.path().app_config_dir()?, app.path().app_data_dir()?] {
-                match legacy::move_early_build_folder(&dir) {
-                    Ok(true) => eprintln!(
-                        "[legacy] moved data from an early build to {}",
-                        dir.display()
-                    ),
-                    Ok(false) => {}
-                    Err(e) => eprintln!("[legacy] couldn't move an early build's data: {e}"),
-                }
-            }
             let settings_store = SettingsStore::new(app.path().app_config_dir()?);
-            let fresh_install = !settings_store.exists();
-            let mut settings = settings_store.load();
+            let settings = settings_store.load();
             let data_dir = app.path().app_data_dir()?;
-            let mut history = History::load(&data_dir);
-            let legacy_import = import_speaktype1(
-                app.handle(),
-                &settings_store,
-                &mut settings,
-                &mut history,
-                fresh_install,
-            );
+            let history = History::load(&data_dir);
             let show_tray_icon = settings.show_tray_icon;
 
             app.manage(AppState {
@@ -279,7 +248,6 @@ pub fn run() {
                 engine: Mutex::default(),
                 engine_loading: Mutex::new(None),
                 history: Mutex::new(history),
-                legacy_import: Mutex::new(legacy_import),
                 controller: Controller::spawn(app.handle().clone())?,
                 dictation_state: Mutex::new(DictationState::Idle),
                 hotkey_error: Mutex::new(None),
@@ -300,9 +268,7 @@ pub fn run() {
                     // Read now rather than captured above, in case the UI has
                     // already saved a change.
                     let settings = state.settings();
-                    let result = state
-                        .controller
-                        .register_hotkey(&handle, &settings.hotkey, None);
+                    let result = state.controller.register_hotkey(&handle, &settings.hotkey);
                     if let Err(e) = result {
                         eprintln!("[hotkey] {e}");
                         *state.hotkey_error.lock_unpoisoned() = Some(e);
@@ -310,6 +276,7 @@ pub fn run() {
                     state.controller.send(Event::RefreshPill);
                     state.warm_up(&handle, &settings.selected_model);
                     state.device();
+                    watch_simulated_input(&handle);
                 })?;
 
             tray::build(app.handle(), show_tray_icon)?;
@@ -344,14 +311,11 @@ pub fn run() {
             commands::clear_history,
             commands::read_history_audio,
             commands::reveal_history_audio,
-            commands::get_legacy_status,
-            commands::import_legacy,
             commands::toggle_dictation,
             commands::get_dictation_state,
             commands::get_permissions,
             commands::request_permission,
             commands::open_permission_settings,
-            commands::check_for_update,
             commands::open_main_window,
             commands::hide_tray_panel,
             commands::quit_app,
@@ -360,12 +324,9 @@ pub fn run() {
         .expect("error while building SpeakType");
 
     app.run(|app, event| {
-        // macOS: clicking the Dock icon brings the hidden window back.
-        #[cfg(target_os = "macos")]
+        // Clicking the Dock icon brings the hidden window back.
         if let tauri::RunEvent::Reopen { .. } = event {
             tray::open_main_window(app, None);
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (app, event);
     });
 }

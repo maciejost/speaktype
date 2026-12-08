@@ -1,9 +1,9 @@
 //! Inserts text into the focused app by putting it on the clipboard and
-//! simulating the paste shortcut, then puts the user's clipboard back.
+//! simulating the paste shortcut, then puts the user's clipboard back. When
+//! simulated keys aren't allowed (macOS without Accessibility), the text is
+//! only copied, for the user to paste themselves.
 //!
-//! One thread owns the clipboard for the app's lifetime. On Linux the clipboard
-//! is served by the process that set it, so a short-lived handle would lose the
-//! text before the target app reads it.
+//! One thread owns the clipboard for the app's lifetime.
 
 use std::{
     sync::mpsc::{self, Sender},
@@ -25,6 +25,8 @@ const BEFORE_RESTORE: Duration = Duration::from_millis(350);
 struct Job {
     text: String,
     restore_clipboard: bool,
+    /// Press the paste shortcut. Without it the text is only copied.
+    simulate: bool,
 }
 
 /// Handle to the paste thread. Cloning it is cheap; the thread exits once every
@@ -44,9 +46,9 @@ impl Paster {
     pub fn spawn() -> Self {
         let (tx, rx) = mpsc::channel::<Job>();
         let spawned = thread::Builder::new().name("paste".into()).spawn(move || {
-            // Both are created on first use and retried if that fails. The
-            // macOS keyboard permission prompt then appears when the user
-            // first dictates, not at launch.
+            // Both are created on first use and retried if that fails. Enigo
+            // never shows the macOS Accessibility prompt itself: copy-only
+            // jobs don't create it, and permission is requested from the UI.
             let mut clipboard = None;
             let mut enigo = None;
             for job in rx {
@@ -58,8 +60,12 @@ impl Paster {
                 let Some(clipboard) = clipboard.as_mut() else {
                     continue;
                 };
-                if enigo.is_none() {
-                    enigo = Enigo::new(&Settings::default())
+                if job.simulate && enigo.is_none() {
+                    let settings = Settings {
+                        open_prompt_to_get_permissions: false,
+                        ..Settings::default()
+                    };
+                    enigo = Enigo::new(&settings)
                         .map_err(|e| eprintln!("[paste] keyboard simulation unavailable: {e}"))
                         .ok();
                 }
@@ -81,6 +87,16 @@ impl Paster {
         let _ = self.tx.send(Job {
             text,
             restore_clipboard,
+            simulate: true,
+        });
+    }
+
+    /// Queues `text` to be put on the clipboard and left there. Returns immediately.
+    pub fn copy(&self, text: String) {
+        let _ = self.tx.send(Job {
+            text,
+            restore_clipboard: false,
+            simulate: false,
         });
     }
 }
@@ -90,6 +106,9 @@ fn paste(clipboard: &mut Clipboard, enigo: Option<&mut Enigo>, job: &Job) -> Res
     clipboard
         .set_text(job.text.as_str())
         .map_err(|e| format!("Couldn't set clipboard: {e}"))?;
+    if !job.simulate {
+        return Ok(());
+    }
 
     thread::sleep(BEFORE_PASTE);
     // If this fails the text stays on the clipboard for the user to paste by hand.

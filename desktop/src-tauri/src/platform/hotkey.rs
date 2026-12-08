@@ -1,6 +1,6 @@
 //! Hotkeys made of a single modifier key (Fn, Right ⌘…), which the regular
 //! global shortcut API can't express. A session event tap watches modifier
-//! changes on its own thread, ported from the Swift app's AppDelegate.
+//! changes on its own thread.
 //!
 //! The tap callback runs on every key press in the session, so it only does
 //! cheap work: it copies the handler out of a briefly held lock and calls it

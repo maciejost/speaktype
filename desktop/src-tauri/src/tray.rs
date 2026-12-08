@@ -1,8 +1,7 @@
-//! The menu bar (macOS) or system tray (Windows, Linux) icon and its panel.
+//! The menu bar icon and its panel.
 //!
-//! Left-clicking the icon opens a small panel window under it (above it when the
-//! taskbar is at the bottom). Right-clicking shows a short native menu. Linux
-//! trays don't report clicks, so there the menu is the only option.
+//! Left-clicking the icon opens a small panel window under it. Right-clicking
+//! shows a short native menu.
 
 use std::{
     sync::Mutex,
@@ -100,13 +99,7 @@ pub fn open_main_window(app: &AppHandle, route: Option<&str>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
-        // Windows ignores focus requests from a background process unless the
-        // window is briefly raised above the others first.
-        #[cfg(windows)]
-        let _ = window.set_always_on_top(true);
         let _ = window.set_focus();
-        #[cfg(windows)]
-        let _ = window.set_always_on_top(false);
         if let Some(route) = route {
             let _ = app.emit_to("main", "navigate", route);
         }

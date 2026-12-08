@@ -35,6 +35,13 @@ fn microphone_status() -> isize {
     unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: AVMediaTypeAudio] }
 }
 
+/// Whether macOS lets this app simulate keys and tap keyboard events, which
+/// both need Accessibility. Never prompts.
+pub fn can_simulate_input() -> bool {
+    // SAFETY: takes no arguments and reads this process's trust state.
+    unsafe { AXIsProcessTrusted() != 0 }
+}
+
 pub fn permissions() -> Vec<Permission> {
     vec![
         Permission {
@@ -43,8 +50,7 @@ pub fn permissions() -> Vec<Permission> {
         },
         Permission {
             kind: PermissionKind::Accessibility,
-            // SAFETY: takes no arguments and reads this process's trust state.
-            granted: unsafe { AXIsProcessTrusted() } != 0,
+            granted: can_simulate_input(),
         },
     ]
 }
@@ -79,13 +85,13 @@ pub fn request_permission(kind: PermissionKind) {
     }
 }
 
-pub fn permission_settings_url(kind: PermissionKind) -> Option<&'static str> {
-    Some(match kind {
+pub fn permission_settings_url(kind: PermissionKind) -> &'static str {
+    match kind {
         PermissionKind::Microphone => {
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
         }
         PermissionKind::Accessibility => {
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         }
-    })
+    }
 }
