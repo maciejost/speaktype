@@ -74,8 +74,9 @@ pub fn run(
         on_warming(false);
         loaded.map_err(Error::ModelLoad)?;
     }
+    let prompt = text::vocabulary_prompt(&settings.dictionary);
     let raw = engine
-        .transcribe(samples, &settings.language)
+        .transcribe(samples, &settings.language, &prompt)
         .map_err(Error::Transcribe)?;
     drop(engine);
 

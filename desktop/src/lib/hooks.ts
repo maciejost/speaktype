@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
-  type DeviceReport,
   type EngineStatus,
   type HistoryItem,
   type Permission,
@@ -29,15 +28,6 @@ export function useEngineStatus() {
   }, [refresh]);
   useTauriEvent("engine-changed", () => refresh());
   return status;
-}
-
-export function useDeviceReport() {
-  const [report, setReport] = useState<DeviceReport>();
-  useTauriEvent("settings-changed", () => api.getDeviceInfo().then(setReport));
-  useEffect(() => {
-    api.getDeviceInfo().then(setReport);
-  }, []);
-  return report;
 }
 
 /** Permission state, re-checked every second while mounted since users grant it in System Settings. */

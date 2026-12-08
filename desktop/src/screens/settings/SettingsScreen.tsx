@@ -37,7 +37,7 @@ import {
 } from "@/components/ui";
 import { api, errorMessage, type InputDevice, type Settings } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { LANGUAGES, languageName } from "@/lib/languages";
+import { LANGUAGES } from "@/lib/languages";
 import { useStore } from "@/lib/store";
 
 type Tab = "general" | "audio" | "permissions";
@@ -197,21 +197,7 @@ function GeneralTab() {
 function LanguageSection() {
   const { settings } = useStore();
   const save = useSave();
-
-  const recents = settings.recentLanguages.filter((code) => code !== settings.language);
-  const options: SelectOption<string>[] = [
-    { value: "auto", label: "Detect automatically" },
-    ...recents.map((code) => ({ value: code, label: languageName(code), detail: "Recent" })),
-    ...LANGUAGES.filter(([code]) => !recents.includes(code)).map(([code, name]) => ({ value: code, label: name })),
-  ];
-
-  const choose = (language: string) => {
-    const recentLanguages =
-      language === "auto"
-        ? settings.recentLanguages
-        : [language, ...settings.recentLanguages.filter((c) => c !== language)].slice(0, 5);
-    save({ language, recentLanguages });
-  };
+  const options: SelectOption<string>[] = LANGUAGES.map(([code, name]) => ({ value: code, label: name }));
 
   return (
     <Section title="Spoken language">
@@ -219,20 +205,17 @@ function LanguageSection() {
         icon={Globe}
         tone="neutral"
         label="Language you speak"
-        description="A hint for transcription. It doesn't translate, and a wrong hint can give poor results, so detection is the safest choice."
+        description="Detection picks Norwegian or English for each dictation. Choose one to skip detection."
       >
         <Select
           value={settings.language}
           options={options}
-          onChange={choose}
-          searchable
+          onChange={(language) => save({ language })}
           aria-label="Spoken language"
           className="w-[240px]"
         />
       </SettingRow>
-      <div className="px-5 py-3.5 type-small text-ink-muted">
-        For languages other than English, use a multilingual model. English-only models can only write English.
-      </div>
+      <div className="px-5 py-3.5 type-small text-ink-muted">Parakeet only writes English, whatever you choose here.</div>
     </Section>
   );
 }

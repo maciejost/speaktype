@@ -12,7 +12,6 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{
     AppState, LockExt,
     audio::{self, InputDevice},
-    device::{self, DeviceInfo, Recommendation},
     dictation::Event,
     history::HistoryItem,
     models::ModelStatus,
@@ -121,23 +120,6 @@ pub async fn get_engine_status(state: State<'_, AppState>) -> CommandResult<Engi
         .try_lock_unpoisoned()
         .and_then(|engine| engine.loaded_model().map(str::to_string));
     Ok(EngineStatus { loaded, loading })
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DeviceReport {
-    device: DeviceInfo,
-    recommendation: Recommendation,
-}
-
-#[tauri::command]
-pub async fn get_device_info(state: State<'_, AppState>) -> CommandResult<DeviceReport> {
-    let device = state.device().clone();
-    let language = state.settings().language;
-    Ok(DeviceReport {
-        recommendation: device::recommend(&device, &language),
-        device,
-    })
 }
 
 #[tauri::command]

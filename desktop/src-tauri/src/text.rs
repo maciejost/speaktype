@@ -30,6 +30,30 @@ pub struct Options<'a> {
     pub dictionary: &'a [DictionaryEntry],
 }
 
+/// Terms developers say that Whisper tends to mangle without a hint.
+const DEVELOPER_TERMS: &str = "Git, GitHub, pull request, commit, merge, rebase, branch, \
+    TypeScript, JavaScript, React, Next.js, Node.js, npm, Rust, Cargo, Python, Kotlin, Swift, \
+    API, REST, GraphQL, JSON, YAML, SQL, Postgres, Docker, Kubernetes, CI/CD, VS Code, \
+    Copilot, frontend, backend, deploy, refactor, async, null, localhost.";
+
+/// A Whisper prompt that primes developer vocabulary and the user's own
+/// dictionary words, so they come out spelled right.
+pub fn vocabulary_prompt(dictionary: &[DictionaryEntry]) -> String {
+    let mut prompt = String::from(DEVELOPER_TERMS);
+    let words: Vec<&str> = dictionary
+        .iter()
+        .filter(|entry| entry.is_enabled)
+        .map(|entry| entry.replacement.trim())
+        .filter(|word| !word.is_empty() && word.len() <= 40 && !word.contains('\n'))
+        .collect();
+    if !words.is_empty() {
+        prompt.push(' ');
+        prompt.push_str(&words.join(", "));
+        prompt.push('.');
+    }
+    prompt
+}
+
 /// Full pipeline: engine cleanup, then dictionary, then trailing punctuation.
 pub fn process(raw: &str, options: &Options) -> String {
     let text = normalize_transcription(raw, options.auto_edit);
@@ -426,5 +450,19 @@ mod tests {
         assert_eq!(process("Hello.", &on), "Hello");
         assert_eq!(process("Hello.", &off), "Hello.");
         assert_eq!(process("example.com.", &on), "example.com");
+    }
+
+    #[test]
+    fn prompt_adds_enabled_dictionary_words() {
+        let mut off = entry("kube", "Kubernetes", true);
+        off.is_enabled = false;
+        let prompt = vocabulary_prompt(&[
+            entry("speak type", "SpeakType", true),
+            off,
+            entry("x", " ", true),
+        ]);
+        assert!(prompt.starts_with(DEVELOPER_TERMS));
+        assert!(prompt.ends_with(" SpeakType."));
+        assert_eq!(vocabulary_prompt(&[]), DEVELOPER_TERMS);
     }
 }

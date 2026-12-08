@@ -46,9 +46,8 @@ describe("models", () => {
   });
 
   it("describes language coverage", () => {
-    expect(formatLanguages({ englishOnly: true, languages: ["en"] })).toBe("English only");
-    expect(formatLanguages({ englishOnly: false, languages: ["de", "fr"] })).toBe("2 languages");
-    expect(formatLanguages({ englishOnly: false, languages: null })).toBe("99 languages");
+    expect(formatLanguages({ englishOnly: true })).toBe("English only");
+    expect(formatLanguages({ englishOnly: false })).toBe("Norwegian and English");
   });
 });
 

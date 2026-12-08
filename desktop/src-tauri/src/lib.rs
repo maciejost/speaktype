@@ -1,6 +1,5 @@
 mod audio;
 mod commands;
-mod device;
 mod dictation;
 mod engine;
 mod history;
@@ -13,12 +12,11 @@ mod settings;
 mod text;
 mod tray;
 
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, RwLock, TryLockError};
+use std::sync::{Mutex, MutexGuard, PoisonError, RwLock, TryLockError};
 
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 use crate::{
-    device::DeviceInfo,
     dictation::{Controller, Event},
     engine::Engine,
     history::History,
@@ -61,7 +59,6 @@ pub(crate) struct AppState {
     pub controller: Controller,
     /// Set when the saved hotkey couldn't be registered at launch.
     pub hotkey_error: Mutex<Option<String>>,
-    device: OnceLock<DeviceInfo>,
 }
 
 impl AppState {
@@ -79,11 +76,6 @@ impl AppState {
             .write()
             .unwrap_or_else(PoisonError::into_inner) = settings;
         Ok(())
-    }
-
-    /// Detected once; reading the CPU and memory takes a moment.
-    pub fn device(&self) -> &DeviceInfo {
-        self.device.get_or_init(device::detect)
     }
 
     /// Loads `model` into `engine`, telling the UI while it happens.
@@ -181,7 +173,6 @@ pub fn run() {
                 history: Mutex::new(history),
                 controller: Controller::spawn(app.handle().clone())?,
                 hotkey_error: Mutex::new(None),
-                device: OnceLock::new(),
             });
 
             if let Some(main) = app.get_webview_window("main") {
@@ -205,7 +196,6 @@ pub fn run() {
                     }
                     state.controller.send(Event::RefreshPill);
                     state.warm_up(&handle, &settings.selected_model);
-                    state.device();
                     watch_simulated_input(&handle);
                 })?;
 
@@ -226,7 +216,6 @@ pub fn run() {
             commands::list_input_devices,
             commands::list_models,
             commands::get_engine_status,
-            commands::get_device_info,
             commands::download_model,
             commands::cancel_download,
             commands::delete_model,

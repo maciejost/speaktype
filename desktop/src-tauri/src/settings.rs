@@ -53,10 +53,8 @@ pub struct Settings {
     pub recording_mode: RecordingMode,
     /// Id from `models::CATALOG`, or empty when nothing is selected yet.
     pub selected_model: String,
-    /// Whisper language code, or "auto" to detect.
+    /// "no", "en", or "auto" to pick between them for each dictation.
     pub language: String,
-    /// Most recently chosen languages, newest first, at most five, never "auto".
-    pub recent_languages: Vec<String>,
     /// Input device id from cpal, or empty for the system default.
     pub input_device: String,
     pub auto_edit: bool,
@@ -79,7 +77,6 @@ impl Default for Settings {
             recording_mode: RecordingMode::Hold,
             selected_model: String::new(),
             language: "auto".to_string(),
-            recent_languages: Vec::new(),
             input_device: String::new(),
             auto_edit: false,
             smart_trailing_punctuation: true,
@@ -176,8 +173,7 @@ mod tests {
         let (store, dir) = temp_store();
         let mut settings = Settings {
             recording_mode: RecordingMode::Toggle,
-            selected_model: "base".into(),
-            recent_languages: vec!["de".into(), "fr".into()],
+            selected_model: "large-v3-turbo-q5".into(),
             ..Settings::default()
         };
         store.save(&settings).unwrap();
@@ -187,8 +183,7 @@ mod tests {
         let loaded = store.load();
         assert_eq!(loaded.theme, Theme::Dark);
         assert_eq!(loaded.recording_mode, RecordingMode::Toggle);
-        assert_eq!(loaded.selected_model, "base");
-        assert_eq!(loaded.recent_languages, ["de", "fr"]);
+        assert_eq!(loaded.selected_model, "large-v3-turbo-q5");
         assert!(!dir.join("config/settings.json.tmp").exists());
         fs::remove_dir_all(dir).unwrap();
     }
@@ -220,7 +215,6 @@ mod tests {
             "recordingMode",
             "selectedModel",
             "language",
-            "recentLanguages",
             "inputDevice",
             "autoEdit",
             "smartTrailingPunctuation",

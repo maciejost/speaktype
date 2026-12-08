@@ -12,8 +12,8 @@ import { useStore } from "@/lib/store";
 type Step = "welcome" | "permissions" | "model" | "ready";
 const STEPS: Step[] = ["welcome", "permissions", "model", "ready"];
 
-/** A small multilingual model, so setup doesn't start with a large download. */
-const STARTER_MODEL = "base";
+/** Good in Norwegian and English, and the smallest of the Whisper models. */
+const STARTER_MODEL = "large-v3-turbo-q5";
 
 export function OnboardingScreen() {
   const { models, updateSettings } = useStore();
@@ -144,7 +144,7 @@ function ModelStep() {
   return (
     <>
       <StepHeader title="Get a speech model">
-        Transcription happens on your computer. Start with a small model, and switch to a more accurate one any time.
+        Transcription happens on your computer. Start with Whisper Turbo, and add NB-Whisper or Parakeet later in AI Models.
       </StepHeader>
 
       {model && (
@@ -153,7 +153,7 @@ function ModelStep() {
           <div className="min-w-0 flex-1">
             <h2 className="type-label">{model.name}</h2>
             <p className="mt-0.5 type-small text-ink-secondary">
-              {formatModelSize(model.downloadMb)} · Any language
+              {formatModelSize(model.downloadMb)} · Norwegian and English
             </p>
             {model.downloading && <ProgressBar value={fraction} className="mt-3" />}
             {downloadErrors[model.id] && <p className="mt-2 type-small text-danger">{downloadErrors[model.id]}</p>}

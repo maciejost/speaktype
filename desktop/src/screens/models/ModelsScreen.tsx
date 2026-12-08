@@ -1,10 +1,10 @@
-import { ArrowDown, Check, Laptop, RotateCw, Sparkles, Trash2, TriangleAlert, X, Zap } from "lucide-react";
+import { ArrowDown, Check, RotateCw, Trash2, TriangleAlert, X, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Badge, Button, Card, ConfirmDialog, IconButton, IconTile, Page, PageHeader, ProgressBar, Spinner } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, IconButton, Page, PageHeader, ProgressBar, Spinner } from "@/components/ui";
 import { api, type ModelStatus } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { accuracyTier, formatBytes, formatLanguages, formatModelSize, speedTier } from "@/lib/format";
-import { useDeviceReport, useEngineStatus } from "@/lib/hooks";
+import { useEngineStatus } from "@/lib/hooks";
 import { useStore } from "@/lib/store";
 
 /** Model, speed, accuracy, size, action. Speed and accuracy fold into the model column in narrow windows. */
@@ -13,36 +13,20 @@ const COLUMNS =
 
 export function ModelsScreen() {
   const { models } = useStore();
-  const report = useDeviceReport();
-  const recommended = models.find((m) => m.id === report?.recommendation.modelId);
   const installed = models.filter((m) => m.downloaded);
-  const available = models
-    .filter((m) => !m.downloaded)
-    .sort((a, b) => Number(b.id === recommended?.id) - Number(a.id === recommended?.id));
+  const available = models.filter((m) => !m.downloaded);
 
   return (
     <Page>
       <PageHeader
         title="AI Models"
         description="Every model runs on this computer. Pick the one SpeakType uses to transcribe."
-        actions={
-          report && (
-            <span className="flex items-center gap-2 type-small text-ink-muted">
-              <Laptop size={14} />
-              {report.device.summary}
-            </span>
-          )
-        }
       />
-
-      {recommended && report && !recommended.downloaded && (
-        <Recommendation model={recommended} reason={report.recommendation.reason} chip={report.device.chip} />
-      )}
 
       {installed.length > 0 && (
         <ModelList title="On this computer" description="Click a model to use it for dictation.">
           {installed.map((model) => (
-            <ModelRow key={model.id} model={model} recommended={model.id === recommended?.id} />
+            <ModelRow key={model.id} model={model} />
           ))}
         </ModelList>
       )}
@@ -50,29 +34,11 @@ export function ModelsScreen() {
       {available.length > 0 && (
         <ModelList title="Available to download" description="Larger models are more accurate. Smaller ones are faster.">
           {available.map((model) => (
-            <ModelRow key={model.id} model={model} recommended={model.id === recommended?.id} />
+            <ModelRow key={model.id} model={model} />
           ))}
         </ModelList>
       )}
     </Page>
-  );
-}
-
-/** Shown until the model recommended for this computer is downloaded. */
-function Recommendation({ model, reason, chip }: { model: ModelStatus; reason: string; chip: string }) {
-  return (
-    <Card padding="none" className="mb-8 flex items-center gap-4 px-5 py-4">
-      <IconTile icon={Sparkles} tone="brand" />
-      <div className="min-w-0 flex-1">
-        <div className="type-label">
-          {model.name} is recommended for your {chip}
-        </div>
-        <p className="mt-0.5 type-small text-ink-secondary">{reason}</p>
-      </div>
-      <div className="w-[148px] shrink-0">
-        <DownloadAction model={model} accent />
-      </div>
-    </Card>
   );
 }
 
@@ -97,7 +63,7 @@ function ModelList({ title, description, children }: { title: string; descriptio
   );
 }
 
-function ModelRow({ model, recommended }: { model: ModelStatus; recommended: boolean }) {
+function ModelRow({ model }: { model: ModelStatus }) {
   const { settings, updateSettings, downloadErrors } = useStore();
   const engine = useEngineStatus();
   const active = model.downloaded && model.id === settings.selectedModel;
@@ -128,10 +94,7 @@ function ModelRow({ model, recommended }: { model: ModelStatus; recommended: boo
         <div className="flex min-w-0 items-start gap-3.5">
           {model.downloaded && <SelectionMark active={active} />}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="type-label">{model.name}</h3>
-              {recommended && <Badge tone="accent">Recommended</Badge>}
-            </div>
+            <h3 className="type-label">{model.name}</h3>
             <p className="mt-0.5 line-clamp-1 type-small text-ink-secondary">{model.description}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-ink-muted">
               <span>{formatLanguages(model)}</span>
@@ -224,7 +187,7 @@ function Meter({ score, tier, className }: { score: number; tier: string; classN
 }
 
 /** Download, retry, or progress with cancel. */
-function DownloadAction({ model, accent }: { model: ModelStatus; accent?: boolean }) {
+function DownloadAction({ model }: { model: ModelStatus }) {
   const { progress, downloadModel, downloadErrors } = useStore();
 
   if (model.downloading) {
@@ -247,10 +210,9 @@ function DownloadAction({ model, accent }: { model: ModelStatus; accent?: boolea
   const failed = Boolean(downloadErrors[model.id]);
   return (
     <Button
-      variant={accent ? "accent" : "secondary"}
+      variant="secondary"
       size="sm"
       icon={failed ? RotateCw : ArrowDown}
-      className={cn(accent && "w-full")}
       onClick={(e) => {
         e.stopPropagation();
         downloadModel(model.id);

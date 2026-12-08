@@ -30,7 +30,6 @@ export interface Settings {
   recordingMode: RecordingMode;
   selectedModel: string;
   language: string;
-  recentLanguages: string[];
   inputDevice: string;
   autoEdit: boolean;
   smartTrailingPunctuation: boolean;
@@ -73,12 +72,9 @@ export interface ModelStatus {
   acceleratorMb: number;
   accelerator: "none" | "missing" | "installed";
   englishOnly: boolean;
-  /** Languages it transcribes, or null for all Whisper languages. */
-  languages: string[] | null;
   description: string;
   speed: number;
   accuracy: number;
-  minRamGb: number;
   downloaded: boolean;
   downloading: boolean;
 }
@@ -92,18 +88,6 @@ export interface DownloadProgress {
 export interface EngineStatus {
   loaded: string | null;
   loading: string | null;
-}
-
-export interface DeviceReport {
-  device: {
-    chip: string;
-    ramGb: number;
-    cores: number;
-    gpu: boolean;
-    summary: string;
-    performanceTier: number;
-  };
-  recommendation: { modelId: string; reason: string };
 }
 
 export interface HistoryItem {
@@ -136,7 +120,6 @@ export const api = {
 
   listModels: () => invoke<ModelStatus[]>("list_models"),
   getEngineStatus: () => invoke<EngineStatus>("get_engine_status"),
-  getDeviceInfo: () => invoke<DeviceReport>("get_device_info"),
   downloadModel: (id: string, accelerator?: boolean) => invoke<void>("download_model", { id, accelerator }),
   cancelDownload: (id: string) => invoke<void>("cancel_download", { id }),
   deleteModel: (id: string) => invoke<void>("delete_model", { id }),

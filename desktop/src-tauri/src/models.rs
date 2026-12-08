@@ -1,8 +1,11 @@
 //! Speech model catalog and downloads.
 //!
-//! - Whisper: GGML files that whisper.cpp publishes on Hugging Face. On macOS
-//!   each also gets a CoreML encoder so it can run on the Neural Engine.
-//! - Parakeet: int8 ONNX exports of NVIDIA's Parakeet TDT, one folder of files.
+//! Picked for dictating Norwegian and English as a developer:
+//!
+//! - Whisper: GGML files on Hugging Face, from whisper.cpp or the National
+//!   Library of Norway (NB-Whisper). Some also get a CoreML encoder so they can
+//!   run on the Neural Engine.
+//! - Parakeet: an int8 ONNX export of NVIDIA's Parakeet TDT, one folder of files.
 
 use std::{
     collections::HashMap,
@@ -20,7 +23,8 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{LockExt, platform};
 
-const WHISPER_BASE_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
+/// Where whisper.cpp publishes its GGML files and CoreML encoders.
+const WHISPER_REPO: &str = "ggerganov/whisper.cpp";
 
 /// Files in a Parakeet model folder, as `ParakeetModel::load` expects them.
 const PARAKEET_FILES: &[&str] = &[
@@ -28,12 +32,6 @@ const PARAKEET_FILES: &[&str] = &[
     "vocab.txt",
     "decoder_joint-model.int8.onnx",
     "encoder-model.int8.onnx",
-];
-
-/// Languages Parakeet TDT v3 transcribes.
-const PARAKEET_V3_LANGUAGES: &[&str] = &[
-    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt",
-    "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -49,12 +47,15 @@ pub struct ModelInfo {
     pub id: &'static str,
     pub name: &'static str,
     pub engine: EngineKind,
-    /// Whisper: the GGML file name. Parakeet: the folder name.
+    /// Whisper: the local GGML file name. Parakeet: the folder name.
     #[serde(skip)]
     pub file: &'static str,
-    /// Hugging Face repo for Parakeet files.
+    /// Hugging Face repo the files come from.
     #[serde(skip)]
     pub repo: &'static str,
+    /// The Whisper file's name in `repo`, when it differs from `file`.
+    #[serde(skip)]
+    pub remote_file: Option<&'static str>,
     /// CoreML encoder for the Neural Engine, as published next to the GGML file.
     #[serde(skip)]
     pub coreml_encoder: Option<&'static str>,
@@ -63,58 +64,55 @@ pub struct ModelInfo {
     /// Extra download for Neural Engine acceleration, where available.
     pub accelerator_mb: u32,
     pub english_only: bool,
-    /// Languages the model can transcribe, or `None` for every Whisper language.
-    pub languages: Option<&'static [&'static str]>,
     pub description: &'static str,
     /// Relative scores out of 10, shown as bars in AI Models.
     pub speed: f64,
     pub accuracy: f64,
-    pub min_ram_gb: u32,
 }
 
 /// Neural Engine files up to this size download with the model. Larger ones
 /// (1.1 GB for Turbo) are an optional extra the user adds from AI Models.
 const AUTO_ACCELERATOR_MB: u32 = 200;
 
-impl ModelInfo {
-    pub fn supports_language(&self, language: &str) -> bool {
-        language == "auto"
-            || self
-                .languages
-                .is_none_or(|languages| languages.contains(&language))
-    }
-}
-
 const WHISPER: ModelInfo = ModelInfo {
     id: "",
     name: "",
     engine: EngineKind::Whisper,
     file: "",
-    repo: "",
+    repo: WHISPER_REPO,
+    remote_file: None,
     coreml_encoder: None,
     size_mb: 0,
     accelerator_mb: 0,
     english_only: false,
-    languages: None,
     description: "",
     speed: 0.0,
     accuracy: 0.0,
-    min_ram_gb: 0,
 };
 
 pub const CATALOG: &[ModelInfo] = &[
     ModelInfo {
-        id: "parakeet-tdt-v3",
-        name: "Parakeet v3",
-        engine: EngineKind::Parakeet,
-        file: "parakeet-tdt-0.6b-v3-int8",
-        repo: "istupakov/parakeet-tdt-0.6b-v3-onnx",
-        size_mb: 640,
-        languages: Some(PARAKEET_V3_LANGUAGES),
-        description: "Fastest model, with punctuation. English and 24 European languages.",
-        speed: 9.7,
-        accuracy: 9.2,
-        min_ram_gb: 4,
+        id: "nb-whisper-large-q5",
+        name: "NB-Whisper Large (compressed)",
+        file: "nb-whisper-large-q5_0.bin",
+        repo: "NbAiLab/nb-whisper-large",
+        remote_file: Some("ggml-model-q5_0.bin"),
+        size_mb: 1031,
+        description: "The National Library of Norway's Whisper. Most accurate for Norwegian, and handles English.",
+        speed: 6.0,
+        accuracy: 9.6,
+        ..WHISPER
+    },
+    ModelInfo {
+        id: "large-v3-turbo-q5",
+        name: "Whisper Large v3 Turbo (compressed)",
+        file: "ggml-large-v3-turbo-q5_0.bin",
+        coreml_encoder: Some("ggml-large-v3-turbo-encoder.mlmodelc.zip"),
+        size_mb: 547,
+        accelerator_mb: 1119,
+        description: "Fast and accurate in both Norwegian and English. A good all-rounder.",
+        speed: 7.5,
+        accuracy: 9.4,
         ..WHISPER
     },
     ModelInfo {
@@ -125,93 +123,9 @@ pub const CATALOG: &[ModelInfo] = &[
         repo: "istupakov/parakeet-tdt-0.6b-v2-onnx",
         size_mb: 631,
         english_only: true,
-        languages: Some(&["en"]),
-        description: "Very fast and accurate for English.",
+        description: "The fastest, with punctuation. English only.",
         speed: 9.8,
         accuracy: 9.1,
-        min_ram_gb: 4,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "large-v3-turbo-q5",
-        name: "Whisper Large v3 Turbo (compressed)",
-        file: "ggml-large-v3-turbo-q5_0.bin",
-        coreml_encoder: Some("ggml-large-v3-turbo-encoder.mlmodelc.zip"),
-        size_mb: 547,
-        accelerator_mb: 1119,
-        description: "Near-flagship accuracy at a third of the size. Great for dictation in any language.",
-        speed: 7.5,
-        accuracy: 9.4,
-        min_ram_gb: 6,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "large-v3-turbo",
-        name: "Whisper Large v3 Turbo",
-        file: "ggml-large-v3-turbo.bin",
-        coreml_encoder: Some("ggml-large-v3-turbo-encoder.mlmodelc.zip"),
-        size_mb: 1624,
-        accelerator_mb: 1119,
-        description: "The most accurate Whisper model. Best on machines with a fast GPU.",
-        speed: 7.0,
-        accuracy: 9.5,
-        min_ram_gb: 8,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "small-en",
-        name: "Whisper Small (English)",
-        file: "ggml-small.en.bin",
-        coreml_encoder: Some("ggml-small.en-encoder.mlmodelc.zip"),
-        size_mb: 466,
-        accelerator_mb: 155,
-        english_only: true,
-        languages: Some(&["en"]),
-        description: "Good balance of speed and accuracy for English.",
-        speed: 8.0,
-        accuracy: 8.5,
-        min_ram_gb: 4,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "base-en",
-        name: "Whisper Base (English)",
-        file: "ggml-base.en.bin",
-        coreml_encoder: Some("ggml-base.en-encoder.mlmodelc.zip"),
-        size_mb: 142,
-        accelerator_mb: 36,
-        english_only: true,
-        languages: Some(&["en"]),
-        description: "Fast on any machine. Fine for short English dictation.",
-        speed: 9.0,
-        accuracy: 7.5,
-        min_ram_gb: 2,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "base",
-        name: "Whisper Base",
-        file: "ggml-base.bin",
-        coreml_encoder: Some("ggml-base-encoder.mlmodelc.zip"),
-        size_mb: 142,
-        accelerator_mb: 36,
-        description: "Small and quick to download. A good way to get started in any language.",
-        speed: 9.0,
-        accuracy: 7.3,
-        min_ram_gb: 2,
-        ..WHISPER
-    },
-    ModelInfo {
-        id: "tiny",
-        name: "Whisper Tiny",
-        file: "ggml-tiny.bin",
-        coreml_encoder: Some("ggml-tiny-encoder.mlmodelc.zip"),
-        size_mb: 75,
-        accelerator_mb: 14,
-        description: "Fastest Whisper model and least accurate. Useful for testing.",
-        speed: 9.5,
-        accuracy: 6.0,
-        min_ram_gb: 2,
         ..WHISPER
     },
 ];
@@ -318,8 +232,12 @@ impl ModelStore {
     fn assets(&self, model: &ModelInfo, with_accelerator: bool) -> Vec<Asset> {
         match model.engine {
             EngineKind::Whisper => {
+                let remote = model.remote_file.unwrap_or(model.file);
                 let mut assets = vec![Asset {
-                    url: format!("{WHISPER_BASE_URL}/{}", model.file),
+                    url: format!(
+                        "https://huggingface.co/{}/resolve/main/{remote}",
+                        model.repo
+                    ),
                     dest: self.path(model),
                     zipped: false,
                 }];
@@ -329,7 +247,7 @@ impl ModelStore {
                     self.coreml_path(model),
                 ) {
                     assets.push(Asset {
-                        url: format!("{WHISPER_BASE_URL}/{zip}"),
+                        url: format!("https://huggingface.co/{WHISPER_REPO}/resolve/main/{zip}"),
                         dest,
                         zipped: true,
                     });
@@ -670,16 +588,6 @@ mod tests {
     }
 
     #[test]
-    fn language_support() {
-        let v3 = find("parakeet-tdt-v3").unwrap();
-        assert!(v3.supports_language("auto"));
-        assert!(v3.supports_language("de"));
-        assert!(!v3.supports_language("hi"));
-        assert!(find("large-v3-turbo").unwrap().supports_language("hi"));
-        assert!(!find("small-en").unwrap().supports_language("fr"));
-    }
-
-    #[test]
     fn parakeet_assets_live_in_one_folder() {
         let store = ModelStore::new(PathBuf::from("/models"));
         let assets = store.assets(find("parakeet-tdt-v2").unwrap(), true);
@@ -736,56 +644,67 @@ mod tests {
     #[test]
     fn whisper_assets_add_the_encoder_only_when_asked_and_supported() {
         let store = ModelStore::new(PathBuf::from("/models"));
-        let model = find("base").unwrap();
+        let model = find("large-v3-turbo-q5").unwrap();
 
         let plain = store.assets(model, false);
         assert_eq!(plain.len(), 1);
-        assert_eq!(plain[0].dest, PathBuf::from("/models/ggml-base.bin"));
-        assert_eq!(plain[0].url, format!("{WHISPER_BASE_URL}/ggml-base.bin"));
+        assert_eq!(
+            plain[0].dest,
+            PathBuf::from("/models/ggml-large-v3-turbo-q5_0.bin")
+        );
+        assert_eq!(
+            plain[0].url,
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+        );
         assert!(!plain[0].zipped);
 
         let accelerated = store.assets(model, true);
-        if platform::NEURAL_ENGINE {
-            assert_eq!(accelerated.len(), 2);
-            let encoder = &accelerated[1];
-            assert!(encoder.zipped);
-            assert_eq!(
-                encoder.dest,
-                PathBuf::from("/models/ggml-base-encoder.mlmodelc")
-            );
-            assert!(encoder.url.ends_with("/ggml-base-encoder.mlmodelc.zip"));
-        } else {
-            assert_eq!(accelerated.len(), 1);
-        }
+        assert_eq!(accelerated.len(), 2);
+        let encoder = &accelerated[1];
+        assert!(encoder.zipped);
+        assert_eq!(
+            encoder.dest,
+            PathBuf::from("/models/ggml-large-v3-turbo-encoder.mlmodelc")
+        );
+        assert!(
+            encoder
+                .url
+                .ends_with("/ggml-large-v3-turbo-encoder.mlmodelc.zip")
+        );
     }
 
     #[test]
-    fn statuses_include_small_encoders_in_the_download_size() {
+    fn nb_whisper_downloads_from_its_own_repo_under_a_unique_name() {
+        let store = ModelStore::new(PathBuf::from("/models"));
+        let assets = store.assets(find("nb-whisper-large-q5").unwrap(), true);
+        assert_eq!(assets.len(), 1, "no Neural Engine encoder is published");
+        assert_eq!(
+            assets[0].url,
+            "https://huggingface.co/NbAiLab/nb-whisper-large/resolve/main/ggml-model-q5_0.bin"
+        );
+        assert_eq!(
+            assets[0].dest,
+            PathBuf::from("/models/nb-whisper-large-q5_0.bin")
+        );
+    }
+
+    #[test]
+    fn large_encoders_are_an_optional_extra() {
         let store = ModelStore::new(PathBuf::from("/nonexistent/models"));
         let statuses = store.statuses();
         assert_eq!(statuses.len(), available().count());
-        let size = |id: &str| {
-            statuses
-                .iter()
-                .find(|s| s.info.id == id)
-                .unwrap()
-                .download_mb
-        };
-        let small = if platform::NEURAL_ENGINE {
-            142 + 36
-        } else {
-            142
-        };
-        assert_eq!(size("base"), small);
-        // Turbo's 1.1 GB encoder is an optional extra.
-        assert_eq!(size("large-v3-turbo"), 1624);
+        let turbo = statuses
+            .iter()
+            .find(|s| s.info.id == "large-v3-turbo-q5")
+            .unwrap();
+        assert_eq!(turbo.download_mb, 547);
         assert!(statuses.iter().all(|s| !s.downloaded && !s.downloading));
     }
 
     #[test]
     fn parakeet_is_ready_only_with_every_file() {
         let temp = TempStore::new();
-        let model = find("parakeet-tdt-v3").unwrap();
+        let model = find("parakeet-tdt-v2").unwrap();
         assert!(!temp.store.is_downloaded(model.id));
         temp.touch(model);
         assert!(temp.store.is_downloaded(model.id));
@@ -795,37 +714,26 @@ mod tests {
     }
 
     #[test]
-    fn delete_keeps_an_encoder_another_model_still_uses() {
+    fn delete_removes_the_model_and_its_encoder() {
         let temp = TempStore::new();
-        let turbo = find("large-v3-turbo").unwrap();
-        let compressed = find("large-v3-turbo-q5").unwrap();
+        let turbo = find("large-v3-turbo-q5").unwrap();
         temp.touch(turbo);
-        temp.touch(compressed);
-        let encoder = temp.store.coreml_path(turbo);
-        if let Some(encoder) = &encoder {
-            std::fs::create_dir_all(encoder).unwrap();
-            assert_eq!(temp.store.accelerator(turbo), Accelerator::Installed);
-        }
+        let encoder = temp.store.coreml_path(turbo).unwrap();
+        std::fs::create_dir_all(&encoder).unwrap();
+        assert_eq!(temp.store.accelerator(turbo), Accelerator::Installed);
 
         temp.store.delete(turbo.id).unwrap();
         assert!(!temp.store.is_downloaded(turbo.id));
-        if let Some(encoder) = &encoder {
-            assert!(encoder.is_dir(), "still used by the compressed model");
-        }
-
-        temp.store.delete(compressed.id).unwrap();
-        if let Some(encoder) = &encoder {
-            assert!(!encoder.exists());
-        }
+        assert!(!encoder.exists());
         // Deleting something that isn't installed is fine; unknown ids aren't.
-        temp.store.delete(compressed.id).unwrap();
+        temp.store.delete(turbo.id).unwrap();
         assert!(temp.store.delete("no-such-model").is_err());
     }
 
     #[test]
     fn download_of_an_installed_model_needs_no_network_and_clears_its_entry() {
         let temp = TempStore::new();
-        let model = find("tiny").unwrap();
+        let model = find("nb-whisper-large-q5").unwrap();
         temp.touch(model);
 
         let result = tauri::async_runtime::block_on(temp.store.download(
@@ -845,26 +753,33 @@ mod tests {
     fn a_second_download_of_the_same_model_is_refused() {
         let temp = TempStore::new();
         let flag = Arc::new(AtomicBool::new(false));
-        temp.store.active().insert("tiny".into(), flag.clone());
+        temp.store
+            .active()
+            .insert("nb-whisper-large-q5".into(), flag.clone());
 
-        let result = tauri::async_runtime::block_on(temp.store.download("tiny", None, |_| {}));
+        let result = tauri::async_runtime::block_on(temp.store.download(
+            "nb-whisper-large-q5",
+            None,
+            |_| {},
+        ));
         assert_eq!(result, Err("This model is already downloading".into()));
         // The refused attempt must not clear the running download's entry.
-        assert!(temp.store.active().contains_key("tiny"));
+        assert!(temp.store.active().contains_key("nb-whisper-large-q5"));
 
-        temp.store.cancel("tiny");
+        temp.store.cancel("nb-whisper-large-q5");
         assert!(flag.load(Ordering::Relaxed));
     }
 
     #[test]
     fn active_entry_is_removed_when_a_download_is_dropped() {
         let store = ModelStore::new(PathBuf::from("/models"));
-        store
-            .active()
-            .insert("tiny".into(), Arc::new(AtomicBool::new(false)));
+        store.active().insert(
+            "nb-whisper-large-q5".into(),
+            Arc::new(AtomicBool::new(false)),
+        );
         drop(ActiveDownload {
             store: &store,
-            id: "tiny",
+            id: "nb-whisper-large-q5",
         });
         assert!(store.active().is_empty());
     }

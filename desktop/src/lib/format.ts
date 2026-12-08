@@ -45,10 +45,9 @@ export function hotkeyParts(hotkey: string): string[] {
     .map((part) => KEY_NAMES[part] || part);
 }
 
-/** "English only", "25 languages" or "99 languages". */
-export function formatLanguages(model: { englishOnly: boolean; languages: string[] | null }) {
-  if (model.englishOnly) return "English only";
-  return `${model.languages?.length ?? 99} languages`;
+/** "English only" or "Norwegian and English". */
+export function formatLanguages(model: { englishOnly: boolean }) {
+  return model.englishOnly ? "English only" : "Norwegian and English";
 }
 
 export function formatModelSize(mb: number) {

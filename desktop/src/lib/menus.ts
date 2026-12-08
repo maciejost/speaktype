@@ -1,8 +1,6 @@
 import { Menu } from "@tauri-apps/api/menu";
 import { api, type Settings } from "@/lib/api";
-import { LANGUAGES, languageName } from "@/lib/languages";
-
-const QUICK_LANGUAGES = ["en", "es", "fr", "de", "hi", "pt", "ja", "zh"];
+import { LANGUAGES } from "@/lib/languages";
 
 async function save(patch: Partial<Settings>) {
   const settings = await api.getSettings();
@@ -37,36 +35,12 @@ export async function showModeMenu(settings: Settings) {
 }
 
 export async function showLanguageMenu(settings: Settings) {
-  const choose = (language: string) => {
-    const recentLanguages =
-      language === "auto"
-        ? settings.recentLanguages
-        : [language, ...settings.recentLanguages.filter((c) => c !== language)].slice(0, 5);
-    return save({ language, recentLanguages });
-  };
-  const quick = [...new Set([settings.language, ...settings.recentLanguages, ...QUICK_LANGUAGES])]
-    .filter((code) => code !== "auto")
-    .slice(0, 6);
-
   const menu = await Menu.new({
-    items: [
-      { text: "Detect automatically", checked: settings.language === "auto", action: () => choose("auto") },
-      { item: "Separator" },
-      ...quick.map((code) => ({
-        text: languageName(code),
-        checked: settings.language === code,
-        action: () => choose(code),
-      })),
-      { item: "Separator" },
-      {
-        text: "More languages",
-        items: LANGUAGES.map(([code, name]) => ({
-          text: name,
-          checked: settings.language === code,
-          action: () => choose(code),
-        })),
-      },
-    ],
+    items: LANGUAGES.map(([code, name]) => ({
+      text: name,
+      checked: settings.language === code,
+      action: () => save({ language: code }),
+    })),
   });
   await menu.popup();
 }

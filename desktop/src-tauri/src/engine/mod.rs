@@ -53,11 +53,16 @@ impl Engine {
         self.loaded = None;
     }
 
-    /// Transcribes 16 kHz mono audio. `language` is a Whisper code or "auto";
-    /// Parakeet detects the language itself.
-    pub fn transcribe(&mut self, samples: &[f32], language: &str) -> Result<String, String> {
+    /// Transcribes 16 kHz mono audio. `language` is "no", "en" or "auto", and
+    /// `prompt` primes Whisper's vocabulary. Parakeet only writes English.
+    pub fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: &str,
+        prompt: &str,
+    ) -> Result<String, String> {
         match &mut self.loaded {
-            Some((_, Loaded::Whisper(model))) => model.transcribe(samples, language),
+            Some((_, Loaded::Whisper(model))) => model.transcribe(samples, language, prompt),
             #[cfg(parakeet)]
             Some((_, Loaded::Parakeet(model))) => model.transcribe(samples),
             None => Err("No model loaded".into()),
