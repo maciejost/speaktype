@@ -26,14 +26,6 @@ type CommandResult<T> = Result<T, String>;
 pub struct Status {
     version: String,
     hotkey_error: Option<String>,
-    /// Single-modifier hotkeys this OS supports, e.g. "Fn".
-    modifier_hotkeys: &'static [&'static str],
-    /// The hotkey listened for right now. Differs from the saved one while a
-    /// single-modifier hotkey falls back to a regular shortcut.
-    active_hotkey: Option<String>,
-    /// Whether dictation can paste and use single-modifier hotkeys
-    /// (macOS Accessibility). Without it text is only copied.
-    can_simulate_input: bool,
 }
 
 #[tauri::command]
@@ -41,9 +33,6 @@ pub async fn get_status(app: AppHandle, state: State<'_, AppState>) -> CommandRe
     Ok(Status {
         version: app.package_info().version.to_string(),
         hotkey_error: state.hotkey_error.lock_unpoisoned().clone(),
-        modifier_hotkeys: platform::MODIFIER_HOTKEYS,
-        active_hotkey: state.controller.active_hotkey(),
-        can_simulate_input: platform::can_simulate_input(),
     })
 }
 

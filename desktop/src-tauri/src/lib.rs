@@ -1,11 +1,11 @@
 mod audio;
 mod commands;
+mod delivery;
 mod dictation;
 mod engine;
 mod herdr;
 mod history;
 mod models;
-mod paste;
 mod pill;
 mod pipeline;
 mod platform;
@@ -18,7 +18,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError, RwLock, TryLockError},
 };
 
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::{
     dictation::{Controller, Event},
@@ -103,33 +103,6 @@ impl AppState {
     }
 }
 
-/// How often to check whether Accessibility was granted while it's missing.
-const PERMISSION_POLL: std::time::Duration = std::time::Duration::from_secs(2);
-
-/// While simulated input isn't allowed, waits for it to be, then switches from
-/// the fallback shortcut back to the saved single-modifier hotkey.
-fn watch_simulated_input(app: &AppHandle) {
-    if platform::can_simulate_input() {
-        return;
-    }
-    while !platform::can_simulate_input() {
-        std::thread::sleep(PERMISSION_POLL);
-    }
-    let state = app.state::<AppState>();
-    match state
-        .controller
-        .refresh_hotkey(app, &state.settings().hotkey)
-    {
-        Ok(true) => *state.hotkey_error.lock_unpoisoned() = None,
-        Ok(false) => {}
-        Err(e) => {
-            eprintln!("[hotkey] {e}");
-            *state.hotkey_error.lock_unpoisoned() = Some(e);
-        }
-    }
-    let _ = app.emit("status-changed", ());
-}
-
 pub fn run() {
     let app = tauri::Builder::default()
         // Launching BM Speak again brings the running app forward instead of
@@ -183,7 +156,6 @@ pub fn run() {
                     }
                     state.controller.send(Event::RefreshPill);
                     state.warm_up(&handle);
-                    watch_simulated_input(&handle);
                 })?;
 
             tray::build(app.handle(), show_tray_icon)?;

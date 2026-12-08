@@ -1,39 +1,16 @@
-//! macOS specifics: Fn and other single-modifier hotkeys through an event tap,
-//! permission checks and prompts, the paste shortcut and window chrome.
+//! macOS specifics: the microphone permission, which app is in front, and window chrome.
 
 mod frontmost;
-mod hotkey;
 mod permissions;
 
-use enigo::{Direction, Enigo, Key, Keyboard};
 use serde::{Deserialize, Serialize};
 use tauri::{TitleBarStyle, WebviewWindow};
 
 pub use frontmost::terminal_app_in_front;
-pub use hotkey::MODIFIER_HOTKEYS;
-pub use permissions::{
-    can_simulate_input, permission_settings_url, permissions, request_permission,
-};
+pub use permissions::{permission_settings_url, permissions, request_permission};
 
 /// The shortcut used until the user picks one.
-pub const DEFAULT_HOTKEY: &str = "Fn";
-
-pub fn start_modifier_hotkey(name: &str, handler: HotkeyHandler) -> Result<(), String> {
-    hotkey::start(name, handler)
-}
-
-pub fn stop_modifier_hotkey() {
-    hotkey::stop();
-}
-
-/// macOS virtual keycode for V (kVK_ANSI_V).
-const KEYCODE_V: u32 = 0x09;
-
-/// Presses ⌘V in the focused app.
-pub fn send_paste_shortcut(enigo: Option<&mut Enigo>) -> Result<(), String> {
-    let enigo = enigo.ok_or("Keyboard simulation is unavailable")?;
-    press_combo(enigo, &[Key::Meta], Key::Other(KEYCODE_V))
-}
+pub const DEFAULT_HOTKEY: &str = "Ctrl+Shift+Space";
 
 /// Hides the title bar and lets content run under the traffic lights.
 pub fn style_main_window(window: &WebviewWindow) {
@@ -45,7 +22,6 @@ pub fn style_main_window(window: &WebviewWindow) {
 #[serde(rename_all = "camelCase")]
 pub enum PermissionKind {
     Microphone,
-    Accessibility,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,39 +29,4 @@ pub enum PermissionKind {
 pub struct Permission {
     pub kind: PermissionKind,
     pub granted: bool,
-}
-
-/// A change in a single-modifier hotkey.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HotkeyEvent {
-    Down,
-    Up,
-    /// Another key was pressed while the hotkey was held.
-    Interrupted,
-}
-
-/// Receives single-modifier hotkey changes. Called on the listener's own
-/// thread, so it should return quickly.
-pub type HotkeyHandler = Box<dyn Fn(HotkeyEvent) + Send + Sync>;
-
-/// Holds the modifiers, taps `key`, then releases the modifiers even if the tap failed.
-fn press_combo(enigo: &mut Enigo, modifiers: &[Key], key: Key) -> Result<(), String> {
-    let mut result = Ok(());
-    let mut held = Vec::new();
-    for modifier in modifiers {
-        match enigo.key(*modifier, Direction::Press) {
-            Ok(()) => held.push(*modifier),
-            Err(e) => {
-                result = Err(e);
-                break;
-            }
-        }
-    }
-    if result.is_ok() {
-        result = enigo.key(key, Direction::Click);
-    }
-    for modifier in held.iter().rev() {
-        let _ = enigo.key(*modifier, Direction::Release);
-    }
-    result.map_err(|e| format!("Couldn't simulate paste: {e}"))
 }

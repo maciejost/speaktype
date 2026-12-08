@@ -18,27 +18,13 @@ const TERMINAL_APPS: &[&str] = &[
     "org.tabby",
 ];
 
-/// Editors with a built-in terminal: VS Code, VSCodium and Cursor.
-const EDITORS_WITH_TERMINAL: &[&str] = &[
-    "com.microsoft.VSCode",
-    "com.vscodium",
-    "com.todesktop.230313mzl4w4u92",
-];
-
 /// A terminal emulator is in front.
 pub fn terminal_app_in_front() -> bool {
     frontmost_bundle_id().is_some_and(|id| TERMINAL_APPS.contains(&id.as_str()))
 }
 
-/// A terminal emulator, or an editor that may have its terminal focused, is in front.
-pub fn any_terminal_in_front() -> bool {
-    frontmost_bundle_id().is_some_and(|id| {
-        TERMINAL_APPS.contains(&id.as_str()) || EDITORS_WITH_TERMINAL.contains(&id.as_str())
-    })
-}
-
 fn frontmost_bundle_id() -> Option<String> {
-    // Callers may run on short-lived threads with no autorelease pool of their own.
+    // The caller's thread may have no autorelease pool of its own.
     objc2::rc::autoreleasepool(|_| {
         // SAFETY: +[NSWorkspace sharedWorkspace] returns NSWorkspace *,
         // frontmostApplication returns a nullable NSRunningApplication *, and

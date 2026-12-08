@@ -44,7 +44,6 @@ pub struct Settings {
     pub language: String,
     /// Input device id from cpal, or empty for the system default.
     pub input_device: String,
-    pub restore_clipboard: bool,
     /// Type into herdr's focused pane when a terminal is in front, instead of pasting.
     pub send_to_herdr: bool,
     pub always_show_pill: bool,
@@ -62,13 +61,33 @@ impl Default for Settings {
             recording_mode: RecordingMode::Hold,
             language: "auto".to_string(),
             input_device: String::new(),
-            restore_clipboard: true,
             send_to_herdr: true,
             always_show_pill: false,
             show_tray_icon: true,
             dictionary: Vec::new(),
             has_completed_onboarding: false,
         }
+    }
+}
+
+/// Single modifier keys, which needed Accessibility before BM Speak stopped
+/// asking for it. A saved one is replaced by the default.
+const RETIRED_HOTKEYS: &[&str] = &[
+    "Fn",
+    "RightCommand",
+    "LeftCommand",
+    "RightOption",
+    "LeftOption",
+    "RightControl",
+    "LeftControl",
+];
+
+impl Settings {
+    fn upgraded(mut self) -> Self {
+        if RETIRED_HOTKEYS.contains(&self.hotkey.as_str()) {
+            self.hotkey = crate::platform::DEFAULT_HOTKEY.to_string();
+        }
+        self
     }
 }
 
@@ -89,7 +108,9 @@ impl SettingsStore {
     /// so the next save doesn't silently overwrite the user's settings.
     pub fn load(&self) -> Settings {
         let parsed = match fs::read(&self.path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Settings::upgraded)
+                .map_err(|e| e.to_string()),
             Err(e) if e.kind() == ErrorKind::NotFound => return Settings::default(),
             Err(e) => Err(e.to_string()),
         };
@@ -144,7 +165,6 @@ mod tests {
         let settings = store.load();
         assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.language, "auto");
-        assert!(settings.restore_clipboard);
         assert!(!dir.exists(), "loading doesn't create anything");
     }
 
@@ -183,6 +203,22 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_fn_hotkey_becomes_the_default() {
+        let (store, dir) = temp_store();
+        fs::create_dir_all(dir.join("config")).unwrap();
+        fs::write(
+            dir.join("config/settings.json"),
+            r#"{"hotkey": "Fn", "extraHotkey": "F18"}"#,
+        )
+        .unwrap();
+
+        let settings = store.load();
+        assert_eq!(settings.hotkey, crate::platform::DEFAULT_HOTKEY);
+        assert_eq!(settings.extra_hotkey, "F18");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn serializes_with_the_field_names_the_frontend_expects() {
         let value = serde_json::to_value(Settings::default()).unwrap();
         for key in [
@@ -192,7 +228,6 @@ mod tests {
             "recordingMode",
             "language",
             "inputDevice",
-            "restoreClipboard",
             "sendToHerdr",
             "alwaysShowPill",
             "showTrayIcon",

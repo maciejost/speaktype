@@ -1,4 +1,4 @@
-//! Post-processing applied to raw transcripts before they are pasted.
+//! Post-processing applied to raw transcripts before they are delivered.
 //!
 //! Whitespace normalization, dictionary replacements, filler removal and smart
 //! trailing punctuation.

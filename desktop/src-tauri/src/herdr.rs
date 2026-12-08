@@ -1,6 +1,6 @@
 //! Sends dictated text to the focused pane in herdr, the terminal workspace
-//! for coding agents, through its local socket API. Unlike pasting, this needs
-//! no Accessibility permission and leaves the clipboard alone.
+//! for coding agents, through its local socket API. The text lands in the pane
+//! without ⌘V, and the clipboard is left alone.
 //!
 //! The API takes one JSON request per line and answers with one JSON line.
 

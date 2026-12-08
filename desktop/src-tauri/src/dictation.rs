@@ -1,4 +1,4 @@
-//! The dictation state machine: hotkey, record, transcribe, paste (or send to herdr).
+//! The dictation state machine: hotkey, record, transcribe, then send to herdr or copy.
 //!
 //! All events go through one controller thread, so the session state has a
 //! single owner and events are handled in the order they were sent, including
@@ -27,19 +27,15 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use crate::{
     AppState, LockExt,
     audio::{Captured, Recording},
+    delivery::{Delivered, Delivery},
     herdr,
     history::now_ms,
-    paste::{HerdrDelivery, Paster},
     pill::{self, PillState},
-    pipeline,
-    platform::{self, HotkeyEvent},
+    pipeline, platform,
     settings::RecordingMode,
 };
 
 const CANCEL_KEY: &str = "Escape";
-/// Used instead of a single-modifier hotkey like Fn while simulated input isn't
-/// allowed (macOS without Accessibility), since those need an event tap.
-pub const FALLBACK_HOTKEY: &str = "Ctrl+Shift+Space";
 
 const TRANSCRIBING: &str = "Transkriberer…";
 const STOPPING: &str = "Stopper transkribering…";
@@ -67,8 +63,6 @@ pub enum DictationState {
 pub enum Event {
     HotkeyDown,
     HotkeyUp,
-    /// Another key was pressed while a single-modifier hotkey was held.
-    HotkeyInterrupted,
     /// Start or stop from the UI or tray, regardless of recording mode.
     Toggle,
     Escape,
@@ -86,8 +80,8 @@ pub enum Event {
     },
     /// Settings changed: the pill may need to appear, hide or move.
     RefreshPill,
-    /// Text sent toward herdr landed somewhere.
-    HerdrDelivered(HerdrDelivery),
+    /// A transcript reached herdr or the clipboard.
+    Delivered(Delivered),
 }
 
 type Outcome = Result<String, pipeline::Error>;
@@ -97,7 +91,6 @@ type Outcome = Result<String, pipeline::Error>;
 enum Input {
     HotkeyDown,
     HotkeyUp,
-    HotkeyInterrupted,
     Toggle,
     Escape,
 }
@@ -107,25 +100,18 @@ enum Input {
 enum Activity {
     /// Idle, or showing a status message.
     Idle,
-    Recording {
-        /// Started by pressing the hotkey, rather than from the UI or tray.
-        by_hotkey: bool,
-    },
+    Recording,
     Transcribing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
     Nothing,
-    Start {
-        by_hotkey: bool,
-    },
-    /// Stops recording and transcribes. `cancelled` keeps the result from being pasted.
+    Start,
+    /// Stops recording and transcribes. `cancelled` keeps the result from being delivered.
     Stop {
         cancelled: bool,
     },
-    /// Stops recording and throws the audio away.
-    Discard,
     /// Leaves the running transcription to finish in the background.
     CancelTranscription,
 }
@@ -133,15 +119,15 @@ enum Action {
 /// Decides what `input` does. `hotkey_down` tracks whether the hotkey is held,
 /// so key repeat is ignored.
 fn decide(input: Input, activity: Activity, mode: RecordingMode, hotkey_down: &mut bool) -> Action {
-    let recording = matches!(activity, Activity::Recording { .. });
+    let recording = activity == Activity::Recording;
     match input {
         Input::HotkeyDown => {
             if mem::replace(hotkey_down, true) {
                 return Action::Nothing;
             }
             match activity {
-                Activity::Idle => Action::Start { by_hotkey: true },
-                Activity::Recording { .. } if mode == RecordingMode::Toggle => {
+                Activity::Idle => Action::Start,
+                Activity::Recording if mode == RecordingMode::Toggle => {
                     Action::Stop { cancelled: false }
                 }
                 _ => Action::Nothing,
@@ -155,25 +141,14 @@ fn decide(input: Input, activity: Activity, mode: RecordingMode, hotkey_down: &m
                 Action::Nothing
             }
         }
-        Input::HotkeyInterrupted => {
-            *hotkey_down = false;
-            // The hotkey was part of a shortcut like ⌘C. A recording it started
-            // wasn't a dictation, but one started from the UI carries on.
-            match activity {
-                Activity::Recording { by_hotkey: true } if mode == RecordingMode::Hold => {
-                    Action::Discard
-                }
-                _ => Action::Nothing,
-            }
-        }
         Input::Toggle => match activity {
-            Activity::Idle => Action::Start { by_hotkey: false },
-            Activity::Recording { .. } => Action::Stop { cancelled: false },
+            Activity::Idle => Action::Start,
+            Activity::Recording => Action::Stop { cancelled: false },
             Activity::Transcribing => Action::Nothing,
         },
         Input::Escape => match activity {
-            // Still transcribed and saved to history, but not pasted.
-            Activity::Recording { .. } => Action::Stop { cancelled: true },
+            // Still transcribed and saved to history, but not delivered.
+            Activity::Recording => Action::Stop { cancelled: true },
             // The transcription finishes in the background and lands in history.
             Activity::Transcribing => Action::CancelTranscription,
             Activity::Idle => Action::Nothing,
@@ -183,10 +158,7 @@ fn decide(input: Input, activity: Activity, mode: RecordingMode, hotkey_down: &m
 
 enum Phase {
     Idle,
-    Recording {
-        recording: Recording,
-        by_hotkey: bool,
-    },
+    Recording(Recording),
     Transcribing {
         session: u64,
         /// Escape was pressed while recording.
@@ -202,38 +174,16 @@ impl Phase {
     fn activity(&self) -> Activity {
         match self {
             Phase::Idle | Phase::Message { .. } => Activity::Idle,
-            Phase::Recording { by_hotkey, .. } => Activity::Recording {
-                by_hotkey: *by_hotkey,
-            },
+            Phase::Recording(_) => Activity::Recording,
             Phase::Transcribing { .. } => Activity::Transcribing,
         }
-    }
-}
-
-/// Why `extra` can't be the extra hotkey next to the `active` one, if it can't.
-/// Single modifier keys share one listener, which the main hotkey may need.
-fn extra_hotkey_problem(extra: &str, active: Option<&str>) -> Option<String> {
-    if platform::MODIFIER_HOTKEYS.contains(&extra) {
-        return Some("Den ekstra hurtigtasten kan ikke være en enkelt modifikatortast".into());
-    }
-    (active == Some(extra)).then(|| format!("{extra} er allerede hurtigtasten"))
-}
-
-/// The hotkey to listen for: `saved`, unless it's a single-modifier key that
-/// can't be listened for without simulated-input permission.
-pub fn effective_hotkey(saved: &str, can_simulate_input: bool) -> &str {
-    if !can_simulate_input && platform::MODIFIER_HOTKEYS.contains(&saved) {
-        FALLBACK_HOTKEY
-    } else {
-        saved
     }
 }
 
 #[derive(Clone)]
 pub struct Controller {
     tx: Sender<Event>,
-    /// The hotkey actually registered, which may be [`FALLBACK_HOTKEY`]
-    /// rather than the saved one. Held while registering, so changes don't interleave.
+    /// The hotkey registered right now. Held while registering, so changes don't interleave.
     registered: Arc<Mutex<Option<String>>>,
     /// The extra hotkey, if one is registered.
     extra: Arc<Mutex<Option<String>>>,
@@ -250,9 +200,9 @@ impl Controller {
         let mut session = Session {
             app,
             controller: controller.clone(),
-            paster: Paster::spawn({
+            delivery: Delivery::spawn({
                 let controller = controller.clone();
-                move |delivery| controller.send(Event::HerdrDelivered(delivery))
+                move |delivered| controller.send(Event::Delivered(delivered))
             }),
             phase: Phase::Idle,
             hotkey_down: false,
@@ -278,38 +228,15 @@ impl Controller {
     }
 
     /// Registers the user's hotkey in place of whatever is registered now.
-    /// Single modifier keys like "Fn" use the platform's own listener, or
-    /// [`FALLBACK_HOTKEY`] when that isn't allowed.
     ///
     /// Waits on the main thread, and must not be called from a shortcut
     /// handler: the plugin holds its lock while handlers run.
     pub fn register_hotkey(&self, app: &AppHandle, hotkey: &str) -> Result<(), String> {
-        let hotkey = effective_hotkey(hotkey, platform::can_simulate_input());
         let mut registered = self.registered.lock_unpoisoned();
-        let shortcuts = app.global_shortcut();
         if let Some(previous) = registered.take() {
-            if platform::MODIFIER_HOTKEYS.contains(&previous.as_str()) {
-                platform::stop_modifier_hotkey();
-            } else {
-                let _ = shortcuts.unregister(previous.as_str());
-            }
+            let _ = app.global_shortcut().unregister(previous.as_str());
         }
-
-        let controller = self.clone();
-        if platform::MODIFIER_HOTKEYS.contains(&hotkey) {
-            platform::start_modifier_hotkey(
-                hotkey,
-                Box::new(move |event| {
-                    controller.send(match event {
-                        HotkeyEvent::Down => Event::HotkeyDown,
-                        HotkeyEvent::Up => Event::HotkeyUp,
-                        HotkeyEvent::Interrupted => Event::HotkeyInterrupted,
-                    })
-                }),
-            )?;
-        } else {
-            self.listen_for_shortcut(app, hotkey)?;
-        }
+        self.listen_for_shortcut(app, hotkey)?;
         *registered = Some(hotkey.to_string());
         Ok(())
     }
@@ -324,8 +251,8 @@ impl Controller {
         if hotkey.is_empty() {
             return Ok(());
         }
-        if let Some(problem) = extra_hotkey_problem(hotkey, self.active_hotkey().as_deref()) {
-            return Err(problem);
+        if self.registered.lock_unpoisoned().as_deref() == Some(hotkey) {
+            return Err(format!("{hotkey} er allerede hurtigtasten"));
         }
         self.listen_for_shortcut(app, hotkey)?;
         *registered = Some(hotkey.to_string());
@@ -343,26 +270,12 @@ impl Controller {
             })
             .map_err(|e| format!("Kunne ikke registrere {hotkey}: {e}"))
     }
-
-    /// The hotkey that's listened for right now, if any.
-    pub fn active_hotkey(&self) -> Option<String> {
-        self.registered.lock_unpoisoned().clone()
-    }
-
-    /// Re-registers `saved` if a change in permissions changes which hotkey should be used.
-    pub fn refresh_hotkey(&self, app: &AppHandle, saved: &str) -> Result<bool, String> {
-        let wanted = effective_hotkey(saved, platform::can_simulate_input());
-        if self.active_hotkey().as_deref() == Some(wanted) {
-            return Ok(false);
-        }
-        self.register_hotkey(app, saved).map(|()| true)
-    }
 }
 
 struct Session {
     app: AppHandle,
     controller: Controller,
-    paster: Paster,
+    delivery: Delivery,
     phase: Phase,
     hotkey_down: bool,
     /// Whether this session registered Escape, as opposed to the user's hotkey being Escape.
@@ -379,7 +292,6 @@ impl Session {
         match event {
             Event::HotkeyDown => self.input(Input::HotkeyDown),
             Event::HotkeyUp => self.input(Input::HotkeyUp),
-            Event::HotkeyInterrupted => self.input(Input::HotkeyInterrupted),
             Event::Toggle => self.input(Input::Toggle),
             Event::Escape => self.input(Input::Escape),
             Event::Warming { session, warming } => self.warming(session, warming),
@@ -389,7 +301,7 @@ impl Session {
                     self.go_idle();
                 }
             }
-            Event::HerdrDelivered(delivery) => self.herdr_delivered(delivery),
+            Event::Delivered(delivered) => self.delivered(delivered),
             Event::RefreshPill => {
                 if matches!(self.phase, Phase::Idle) {
                     pill::place(&self.app);
@@ -403,14 +315,13 @@ impl Session {
         let mode = self.state().settings().recording_mode;
         match decide(input, self.phase.activity(), mode, &mut self.hotkey_down) {
             Action::Nothing => {}
-            Action::Start { by_hotkey } => self.start(by_hotkey),
+            Action::Start => self.start(),
             Action::Stop { cancelled } => self.stop(cancelled),
-            Action::Discard => self.go_idle(),
             Action::CancelTranscription => self.flash(STOPPING, STOPPING_MESSAGE),
         }
     }
 
-    fn start(&mut self, by_hotkey: bool) {
+    fn start(&mut self) {
         let settings = self.state().settings();
         if !self.state().model_path.is_file() {
             return self.flash("Talemodellen mangler", ERROR_MESSAGE);
@@ -423,10 +334,7 @@ impl Session {
         match recording {
             Ok(recording) => {
                 let started_at_ms = now_ms();
-                self.phase = Phase::Recording {
-                    recording,
-                    by_hotkey,
-                };
+                self.phase = Phase::Recording(recording);
                 self.set_cancel_key(true);
                 self.show(PillState::Recording { started_at_ms });
                 self.broadcast(DictationState::Recording);
@@ -441,7 +349,7 @@ impl Session {
     }
 
     fn stop(&mut self, cancelled: bool) {
-        let Phase::Recording { recording, .. } = mem::replace(&mut self.phase, Phase::Idle) else {
+        let Phase::Recording(recording) = mem::replace(&mut self.phase, Phase::Idle) else {
             return;
         };
         let captured = match recording.finish() {
@@ -522,20 +430,14 @@ impl Session {
     }
 
     /// Sends a transcript to herdr when a terminal is in front and herdr is
-    /// running, and otherwise pastes it, or copies it without Accessibility.
+    /// running, and otherwise copies it.
     fn deliver(&mut self, text: String) {
-        let can_simulate = platform::can_simulate_input();
-        let restore = self.state().settings().restore_clipboard;
         if let Some(socket) = self.herdr_socket() {
             self.flash(SENDING_TO_HERDR, SENDING_MESSAGE);
-            self.paster
-                .send_to_herdr(text, socket, restore, can_simulate);
-        } else if can_simulate {
-            self.go_idle();
-            self.paster.paste(text, restore);
+            self.delivery.send_to_herdr(text, socket);
         } else {
-            self.paster.copy(text);
             self.flash(COPIED, COPIED_MESSAGE);
+            self.delivery.copy(text);
         }
     }
 
@@ -546,18 +448,17 @@ impl Session {
         herdr::find_socket(&self.app.path().home_dir().ok()?)
     }
 
-    fn herdr_delivered(&mut self, delivery: HerdrDelivery) {
+    fn delivered(&mut self, delivered: Delivered) {
         let showing_message = matches!(self.phase, Phase::Message { .. });
         // A newer dictation has the pill.
         if !showing_message && !matches!(self.phase, Phase::Idle) {
             return;
         }
-        match delivery {
-            HerdrDelivery::Sent if showing_message => self.flash(SENT_TO_HERDR, SENT_MESSAGE),
-            HerdrDelivery::Pasted if showing_message => self.go_idle(),
+        match delivered {
+            Delivered::Herdr if showing_message => self.flash(SENT_TO_HERDR, SENT_MESSAGE),
+            Delivered::Herdr => {}
             // The user needs to know to paste, even after "Sending" timed out.
-            HerdrDelivery::Copied => self.flash(COPIED, COPIED_MESSAGE),
-            HerdrDelivery::Sent | HerdrDelivery::Pasted => {}
+            Delivered::Copied => self.flash(COPIED, COPIED_MESSAGE),
         }
     }
 
@@ -596,7 +497,7 @@ impl Session {
         let settings = self.state().settings();
         pill::update(&self.app, state, settings.always_show_pill);
         // The pill takes clicks only while recording, so its controls work.
-        pill::set_interactive(&self.app, matches!(self.phase, Phase::Recording { .. }));
+        pill::set_interactive(&self.app, matches!(self.phase, Phase::Recording(_)));
     }
 
     fn broadcast(&self, state: DictationState) {
@@ -667,9 +568,9 @@ mod tests {
         let mode = RecordingMode::Hold;
         assert_eq!(
             decide(Input::HotkeyDown, Activity::Idle, mode, &mut down),
-            Action::Start { by_hotkey: true }
+            Action::Start
         );
-        let recording = Activity::Recording { by_hotkey: true };
+        let recording = Activity::Recording;
         // Key repeat while held does nothing.
         assert_eq!(
             decide(Input::HotkeyDown, recording, mode, &mut down),
@@ -685,7 +586,7 @@ mod tests {
     #[test]
     fn toggle_mode_stops_on_the_next_press() {
         let mode = RecordingMode::Toggle;
-        let recording = Activity::Recording { by_hotkey: true };
+        let recording = Activity::Recording;
         assert_eq!(
             run(recording, mode, &[Input::HotkeyDown, Input::HotkeyUp]),
             [Action::Stop { cancelled: false }, Action::Nothing]
@@ -698,32 +599,9 @@ mod tests {
 
     #[test]
     fn a_release_without_a_press_is_ignored() {
-        let recording = Activity::Recording { by_hotkey: false };
+        let recording = Activity::Recording;
         assert_eq!(
             run(recording, RecordingMode::Hold, &[Input::HotkeyUp]),
-            [Action::Nothing]
-        );
-    }
-
-    #[test]
-    fn a_shortcut_discards_only_recordings_the_hotkey_started() {
-        let mode = RecordingMode::Hold;
-        let inputs = [Input::HotkeyDown, Input::HotkeyInterrupted, Input::HotkeyUp];
-        assert_eq!(
-            run(Activity::Recording { by_hotkey: true }, mode, &inputs),
-            [Action::Nothing, Action::Discard, Action::Nothing]
-        );
-        // Recording from the tray, then pressing ⌘Tab with ⌘ as the hotkey.
-        assert_eq!(
-            run(Activity::Recording { by_hotkey: false }, mode, &inputs),
-            [Action::Nothing, Action::Nothing, Action::Nothing]
-        );
-        assert_eq!(
-            run(
-                Activity::Recording { by_hotkey: true },
-                RecordingMode::Toggle,
-                &[Input::HotkeyInterrupted]
-            ),
             [Action::Nothing]
         );
     }
@@ -745,16 +623,9 @@ mod tests {
     #[test]
     fn toggle_starts_stops_and_waits_for_transcription() {
         let mode = RecordingMode::Hold;
+        assert_eq!(run(Activity::Idle, mode, &[Input::Toggle]), [Action::Start]);
         assert_eq!(
-            run(Activity::Idle, mode, &[Input::Toggle]),
-            [Action::Start { by_hotkey: false }]
-        );
-        assert_eq!(
-            run(
-                Activity::Recording { by_hotkey: false },
-                mode,
-                &[Input::Toggle]
-            ),
+            run(Activity::Recording, mode, &[Input::Toggle]),
             [Action::Stop { cancelled: false }]
         );
         assert_eq!(
@@ -767,11 +638,7 @@ mod tests {
     fn escape_cancels_whatever_is_running() {
         let mode = RecordingMode::Hold;
         assert_eq!(
-            run(
-                Activity::Recording { by_hotkey: false },
-                mode,
-                &[Input::Escape]
-            ),
+            run(Activity::Recording, mode, &[Input::Escape]),
             [Action::Stop { cancelled: true }]
         );
         assert_eq!(
@@ -781,27 +648,6 @@ mod tests {
         assert_eq!(
             run(Activity::Idle, mode, &[Input::Escape]),
             [Action::Nothing]
-        );
-    }
-
-    #[test]
-    fn modifier_hotkeys_fall_back_without_simulated_input() {
-        for &modifier in platform::MODIFIER_HOTKEYS {
-            assert_eq!(effective_hotkey(modifier, false), FALLBACK_HOTKEY);
-            assert_eq!(effective_hotkey(modifier, true), modifier);
-        }
-        assert_eq!(effective_hotkey("Alt+Space", false), "Alt+Space");
-        assert_eq!(effective_hotkey("Alt+Space", true), "Alt+Space");
-    }
-
-    #[test]
-    fn extra_hotkey_must_be_a_regular_shortcut_other_than_the_hotkey() {
-        assert_eq!(extra_hotkey_problem("F18", Some("Fn")), None);
-        assert_eq!(extra_hotkey_problem("F18", None), None);
-        assert!(extra_hotkey_problem("Fn", Some(FALLBACK_HOTKEY)).is_some());
-        assert_eq!(
-            extra_hotkey_problem(FALLBACK_HOTKEY, Some(FALLBACK_HOTKEY)),
-            Some(format!("{FALLBACK_HOTKEY} er allerede hurtigtasten"))
         );
     }
 }
