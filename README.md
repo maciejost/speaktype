@@ -17,7 +17,6 @@ BM Speak transcribes **Norwegian and English**. Under Settings you choose Norweg
 
 | Model | Best for | Download |
 | --- | --- | --- |
-| NB-Whisper Large (compressed) | Norwegian, from the National Library of Norway | 1.0 GB |
 | Whisper Large v3 Turbo (compressed) | Norwegian and English, fast | 547 MB |
 | Parakeet v2 | English, fastest | 631 MB |
 

@@ -2,9 +2,8 @@
 //!
 //! Picked for dictating Norwegian and English as a developer:
 //!
-//! - Whisper: GGML files on Hugging Face, from whisper.cpp or the National
-//!   Library of Norway (NB-Whisper). Some also get a CoreML encoder so they can
-//!   run on the Neural Engine.
+//! - Whisper: GGML files that whisper.cpp publishes on Hugging Face, with a
+//!   CoreML encoder so they can run on the Neural Engine.
 //! - Parakeet: an int8 ONNX export of NVIDIA's Parakeet TDT, one folder of files.
 
 use std::{
@@ -47,15 +46,12 @@ pub struct ModelInfo {
     pub id: &'static str,
     pub name: &'static str,
     pub engine: EngineKind,
-    /// Whisper: the local GGML file name. Parakeet: the folder name.
+    /// Whisper: the GGML file name. Parakeet: the folder name.
     #[serde(skip)]
     pub file: &'static str,
     /// Hugging Face repo the files come from.
     #[serde(skip)]
     pub repo: &'static str,
-    /// The Whisper file's name in `repo`, when it differs from `file`.
-    #[serde(skip)]
-    pub remote_file: Option<&'static str>,
     /// CoreML encoder for the Neural Engine, as published next to the GGML file.
     #[serde(skip)]
     pub coreml_encoder: Option<&'static str>,
@@ -80,7 +76,6 @@ const WHISPER: ModelInfo = ModelInfo {
     engine: EngineKind::Whisper,
     file: "",
     repo: WHISPER_REPO,
-    remote_file: None,
     coreml_encoder: None,
     size_mb: 0,
     accelerator_mb: 0,
@@ -91,18 +86,6 @@ const WHISPER: ModelInfo = ModelInfo {
 };
 
 pub const CATALOG: &[ModelInfo] = &[
-    ModelInfo {
-        id: "nb-whisper-large-q5",
-        name: "NB-Whisper Large (compressed)",
-        file: "nb-whisper-large-q5_0.bin",
-        repo: "NbAiLab/nb-whisper-large",
-        remote_file: Some("ggml-model-q5_0.bin"),
-        size_mb: 1031,
-        description: "The National Library of Norway's Whisper. Most accurate for Norwegian, and handles English.",
-        speed: 6.0,
-        accuracy: 9.6,
-        ..WHISPER
-    },
     ModelInfo {
         id: "large-v3-turbo-q5",
         name: "Whisper Large v3 Turbo (compressed)",
@@ -232,11 +215,10 @@ impl ModelStore {
     fn assets(&self, model: &ModelInfo, with_accelerator: bool) -> Vec<Asset> {
         match model.engine {
             EngineKind::Whisper => {
-                let remote = model.remote_file.unwrap_or(model.file);
                 let mut assets = vec![Asset {
                     url: format!(
-                        "https://huggingface.co/{}/resolve/main/{remote}",
-                        model.repo
+                        "https://huggingface.co/{}/resolve/main/{}",
+                        model.repo, model.file
                     ),
                     dest: self.path(model),
                     zipped: false,
@@ -673,21 +655,6 @@ mod tests {
     }
 
     #[test]
-    fn nb_whisper_downloads_from_its_own_repo_under_a_unique_name() {
-        let store = ModelStore::new(PathBuf::from("/models"));
-        let assets = store.assets(find("nb-whisper-large-q5").unwrap(), true);
-        assert_eq!(assets.len(), 1, "no Neural Engine encoder is published");
-        assert_eq!(
-            assets[0].url,
-            "https://huggingface.co/NbAiLab/nb-whisper-large/resolve/main/ggml-model-q5_0.bin"
-        );
-        assert_eq!(
-            assets[0].dest,
-            PathBuf::from("/models/nb-whisper-large-q5_0.bin")
-        );
-    }
-
-    #[test]
     fn large_encoders_are_an_optional_extra() {
         let store = ModelStore::new(PathBuf::from("/nonexistent/models"));
         let statuses = store.statuses();
@@ -732,7 +699,7 @@ mod tests {
     #[test]
     fn download_of_an_installed_model_needs_no_network_and_clears_its_entry() {
         let temp = TempStore::new();
-        let model = find("nb-whisper-large-q5").unwrap();
+        let model = find("large-v3-turbo-q5").unwrap();
         temp.touch(model);
 
         let result = tauri::async_runtime::block_on(temp.store.download(
@@ -754,31 +721,27 @@ mod tests {
         let flag = Arc::new(AtomicBool::new(false));
         temp.store
             .active()
-            .insert("nb-whisper-large-q5".into(), flag.clone());
+            .insert("large-v3-turbo-q5".into(), flag.clone());
 
-        let result = tauri::async_runtime::block_on(temp.store.download(
-            "nb-whisper-large-q5",
-            None,
-            |_| {},
-        ));
+        let result =
+            tauri::async_runtime::block_on(temp.store.download("large-v3-turbo-q5", None, |_| {}));
         assert_eq!(result, Err("This model is already downloading".into()));
         // The refused attempt must not clear the running download's entry.
-        assert!(temp.store.active().contains_key("nb-whisper-large-q5"));
+        assert!(temp.store.active().contains_key("large-v3-turbo-q5"));
 
-        temp.store.cancel("nb-whisper-large-q5");
+        temp.store.cancel("large-v3-turbo-q5");
         assert!(flag.load(Ordering::Relaxed));
     }
 
     #[test]
     fn active_entry_is_removed_when_a_download_is_dropped() {
         let store = ModelStore::new(PathBuf::from("/models"));
-        store.active().insert(
-            "nb-whisper-large-q5".into(),
-            Arc::new(AtomicBool::new(false)),
-        );
+        store
+            .active()
+            .insert("large-v3-turbo-q5".into(), Arc::new(AtomicBool::new(false)));
         drop(ActiveDownload {
             store: &store,
-            id: "nb-whisper-large-q5",
+            id: "large-v3-turbo-q5",
         });
         assert!(store.active().is_empty());
     }

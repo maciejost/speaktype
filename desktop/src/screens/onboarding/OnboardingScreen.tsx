@@ -12,7 +12,7 @@ import { useStore } from "@/lib/store";
 type Step = "welcome" | "permissions" | "model" | "ready";
 const STEPS: Step[] = ["welcome", "permissions", "model", "ready"];
 
-/** Good in Norwegian and English, and the smallest of the Whisper models. */
+/** The model for Norwegian and English. */
 const STARTER_MODEL = "large-v3-turbo-q5";
 
 export function OnboardingScreen() {
@@ -144,7 +144,7 @@ function ModelStep() {
   return (
     <>
       <StepHeader title="Get a speech model">
-        Transcription happens on your computer. Start with Whisper Turbo, and add NB-Whisper or Parakeet later in AI Models.
+        Transcription happens on your computer. Whisper Turbo handles Norwegian and English. Add Parakeet later in AI Models for faster English.
       </StepHeader>
 
       {model && (
