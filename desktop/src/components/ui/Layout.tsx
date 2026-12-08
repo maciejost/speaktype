@@ -158,29 +158,47 @@ export function Section({
   );
 }
 
-/** One setting: label and description, with the control beside them or, when there's no room, below. */
+/**
+ * One setting: label and description, with a small control (a switch, a
+ * button) beside them, or with `stacked` a wide one (a select, a segmented
+ * control) below them at full width, lined up with the text.
+ */
 export function SettingRow({
   icon,
   tone,
   label,
   description,
+  stacked,
   children,
 }: {
   icon?: LucideIcon;
   tone?: Tone;
   label: string;
   description?: ReactNode;
+  stacked?: boolean;
   children?: ReactNode;
 }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-      <div className="flex min-w-[200px] flex-1 items-center gap-3.5">
-        {icon && <IconTile icon={icon} tone={tone} />}
-        <div className="min-w-0">
-          <div className="type-label text-ink">{label}</div>
-          {description && <div className="mt-0.5 type-small text-ink-secondary">{description}</div>}
-        </div>
+  const text = (
+    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+      {icon && <IconTile icon={icon} tone={tone} />}
+      <div className="min-w-0">
+        <div className="type-label text-ink">{label}</div>
+        {description && <div className="mt-0.5 type-small text-ink-secondary">{description}</div>}
       </div>
+    </div>
+  );
+  if (stacked) {
+    return (
+      <div className="px-4 py-3.5">
+        {text}
+        {/* The icon tile is 32px wide with a 14px gap, so 46px lines the control up with the text. */}
+        {children && <div className={cn("mt-3", icon && "pl-[46px]")}>{children}</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-4 px-4 py-3.5">
+      {text}
       {children && <div className="shrink-0">{children}</div>}
     </div>
   );

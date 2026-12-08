@@ -73,7 +73,7 @@ function GeneralTab() {
   return (
     <>
       <Section title="Utseende">
-        <SettingRow icon={Sun} tone="neutral" label="Tema" description="Følg systemet, eller velg selv.">
+        <SettingRow icon={Sun} tone="neutral" label="Tema" description="Følg systemet, eller velg selv." stacked>
           <SegmentedControl
             value={settings.theme}
             onChange={(theme) => save({ theme })}
@@ -82,6 +82,7 @@ function GeneralTab() {
               { value: "light", label: "Lyst", icon: Sun },
               { value: "dark", label: "Mørkt", icon: Moon },
             ]}
+            className="w-full"
           />
         </SettingRow>
       </Section>
@@ -92,6 +93,7 @@ function GeneralTab() {
           tone="neutral"
           label="Hurtigtast for diktering"
           description="Virker i alle apper. Fn er lettest å nå."
+          stacked
         >
           <HotkeyPicker />
         </SettingRow>
@@ -99,6 +101,7 @@ function GeneralTab() {
           icon={Hand}
           tone="neutral"
           label="Opptaksmodus"
+          stacked
           description={
             settings.recordingMode === "hold"
               ? "Hold inne hurtigtasten mens du snakker, og slipp når du er ferdig."
@@ -112,7 +115,7 @@ function GeneralTab() {
               { value: "hold", label: "Hold inne" },
               { value: "toggle", label: "Av/på" },
             ]}
-            className="w-[220px]"
+            className="w-full"
           />
         </SettingRow>
       </Section>
@@ -169,13 +172,14 @@ function LanguageSection() {
         tone="neutral"
         label="Språket du snakker"
         description="Gjenkjenning velger norsk eller engelsk for hver diktering. Velg ett språk for å hoppe over gjenkjenningen."
+        stacked
       >
         <Select
           value={settings.language}
           options={options}
           onChange={(language) => save({ language })}
           aria-label="Språk"
-          className="w-[240px]"
+          className="w-full"
         />
       </SettingRow>
     </Section>

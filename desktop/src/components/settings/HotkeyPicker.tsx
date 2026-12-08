@@ -30,8 +30,8 @@ export function HotkeyPicker() {
   ];
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <div className="flex items-center gap-2">
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={isModifier ? settings.hotkey : CUSTOM}
           options={options}
@@ -41,12 +41,12 @@ export function HotkeyPicker() {
             else if (isModifier) save("Ctrl+Shift+Space");
           }}
           aria-label="Hurtigtast"
-          className="w-[200px]"
+          className="min-w-[180px] flex-1"
         />
         {!isModifier && <HotkeyRecorder value={settings.hotkey} onChange={save} />}
       </div>
       {fallingBack && (
-        <p className="flex items-center gap-1.5 type-caption text-ink-muted">
+        <p className="flex flex-wrap items-center gap-1.5 type-caption text-ink-muted">
           Bruker <Hotkey value={activeHotkey} /> til tilgjengelighet er tillatt
         </p>
       )}

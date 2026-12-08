@@ -62,7 +62,7 @@
       "entitlements": "bundle/macos/Entitlements.plist"
     },
     "resources": {
-      "resources/models/**/*": "models/"
+      "resources/models": "models"
     }
   }
 }
