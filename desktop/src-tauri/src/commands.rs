@@ -178,7 +178,8 @@ pub async fn delete_model(
     .map_err(|e| e.to_string())?;
     state.models.delete(&id)?;
     let mut settings = state.settings();
-    if settings.selected_model == id {
+    // A bundled model stays installed; only its encoder went.
+    if settings.selected_model == id && !state.models.is_downloaded(&id) {
         settings.selected_model.clear();
         state.replace_settings(settings)?;
         let _ = app.emit("settings-changed", ());

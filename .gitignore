@@ -42,3 +42,6 @@ env.example
 
 # Xcode SPM checkout/build cache
 SourcePackages/
+
+# Speech model shipped in the app, fetched by scripts/fetch-model.mjs
+desktop/src-tauri/resources/

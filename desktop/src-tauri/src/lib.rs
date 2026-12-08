@@ -159,15 +159,28 @@ pub fn run() {
         .setup(|app| {
             engine::silence_logs();
             let settings_store = SettingsStore::new(app.path().app_config_dir()?);
-            let settings = settings_store.load();
+            let mut settings = settings_store.load();
             let data_dir = app.path().app_data_dir()?;
             let history = History::load(&data_dir);
             let show_tray_icon = settings.show_tray_icon;
 
+            let bundled_dir = app.path().resource_dir().ok().map(|dir| dir.join("models"));
+            let model_store = ModelStore::new(data_dir.join("models"), bundled_dir);
+            model_store.link_bundled();
+            // With the model shipped in the app, there's no download to select it.
+            if !model_store.is_downloaded(&settings.selected_model)
+                && let Some(model) = models::CATALOG.iter().find(|m| model_store.is_downloaded(m.id))
+            {
+                settings.selected_model = model.id.to_string();
+                if let Err(e) = settings_store.save(&settings) {
+                    eprintln!("[settings] {e}");
+                }
+            }
+
             app.manage(AppState {
                 settings: RwLock::new(settings),
                 settings_store,
-                models: ModelStore::new(data_dir.join("models")),
+                models: model_store,
                 engine: Mutex::default(),
                 engine_loading: Mutex::new(None),
                 history: Mutex::new(history),

@@ -59,6 +59,8 @@ export interface ModelStatus {
   accuracy: number;
   downloaded: boolean;
   downloading: boolean;
+  /** Shipped inside the app; only its Neural Engine files can be removed. */
+  bundled: boolean;
 }
 
 export interface DownloadProgress {

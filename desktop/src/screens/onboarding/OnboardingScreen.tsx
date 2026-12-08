@@ -10,17 +10,20 @@ import { formatModelSize } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 type Step = "welcome" | "permissions" | "model" | "ready";
-const STEPS: Step[] = ["welcome", "permissions", "model", "ready"];
 
 /** The model for Norwegian and English. */
 const STARTER_MODEL = "large-v3-turbo-q5";
 
 export function OnboardingScreen() {
   const { models, updateSettings } = useStore();
+  // A model shipped in the app needs no download step.
+  const steps: Step[] = models.some((m) => m.bundled)
+    ? ["welcome", "permissions", "ready"]
+    : ["welcome", "permissions", "model", "ready"];
   const [index, setIndex] = useState(0);
-  const step = STEPS[index];
+  const step = steps[index];
   const back = () => setIndex((i) => Math.max(0, i - 1));
-  const next = () => setIndex((i) => Math.min(STEPS.length - 1, i + 1));
+  const next = () => setIndex((i) => Math.min(steps.length - 1, i + 1));
   const finish = () => updateSettings({ hasCompletedOnboarding: true, hasShownModelPrompt: true });
   // Dictation can't work without a model, so the model step can't be skipped.
   const blocked = step === "model" && !models.some((m) => m.downloaded);
@@ -54,7 +57,7 @@ export function OnboardingScreen() {
           )}
         </div>
         <div className="flex gap-1.5">
-          {STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <span
               key={s}
               className={cn(

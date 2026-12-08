@@ -221,18 +221,31 @@ function SpeedUpLink({ model }: { model: ModelStatus }) {
   );
 }
 
+/** Deletes a downloaded model, or only the Neural Engine files of one shipped with the app. */
 function DeleteButton({ model }: { model: ModelStatus }) {
   const [confirming, setConfirming] = useState(false);
+  if (model.bundled && model.accelerator !== "installed") return null;
+  const copy = model.bundled
+    ? {
+        label: "Remove Neural Engine files",
+        title: "Remove the Neural Engine files?",
+        description: `This frees ${formatModelSize(model.acceleratorMb)}. The model stays, and runs a little slower.`,
+      }
+    : {
+        label: "Delete model",
+        title: `Delete ${model.name}?`,
+        description: `This frees ${formatModelSize(model.sizeMb)}. You can download it again at any time.`,
+      };
   return (
     <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <IconButton icon={Trash2} label="Delete model" tone="danger" size="sm" onClick={() => setConfirming(true)} />
+      <IconButton icon={Trash2} label={copy.label} tone="danger" size="sm" onClick={() => setConfirming(true)} />
       <ConfirmDialog
         open={confirming}
         onClose={() => setConfirming(false)}
         onConfirm={() => api.deleteModel(model.id)}
-        title={`Delete ${model.name}?`}
-        description={`This frees ${formatModelSize(model.sizeMb)}. You can download it again at any time.`}
-        confirmLabel="Delete"
+        title={copy.title}
+        description={copy.description}
+        confirmLabel="Remove"
       />
     </div>
   );

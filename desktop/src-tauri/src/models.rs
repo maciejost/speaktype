@@ -3,6 +3,10 @@
 //! Whisper Large v3 Turbo, the best balance of speed and accuracy for
 //! dictating Norwegian and English: the GGML file whisper.cpp publishes on
 //! Hugging Face, plus an optional CoreML encoder for the Neural Engine.
+//!
+//! Release builds ship the GGML file inside the app. It's linked into the
+//! models folder at launch, so the encoder download lands next to it, where
+//! whisper.cpp looks for it.
 
 use std::{
     collections::HashMap,
@@ -93,6 +97,8 @@ pub struct ModelStatus {
     pub accelerator: Accelerator,
     /// What a fresh download fetches on this computer, including any Neural Engine files.
     pub download_mb: u32,
+    /// Shipped inside the app, so it can't be deleted; only its encoder can.
+    pub bundled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -130,16 +136,51 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 pub struct ModelStore {
     dir: PathBuf,
+    /// Where the app's own copies of model files live, if it ships any.
+    bundled_dir: Option<PathBuf>,
     /// Downloads in progress, by model id, with their cancel flags.
     active: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
 impl ModelStore {
-    pub fn new(dir: PathBuf) -> Self {
+    pub fn new(dir: PathBuf, bundled_dir: Option<PathBuf>) -> Self {
         Self {
             dir,
+            bundled_dir,
             active: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The app's own copy of a model's file, if it ships one.
+    fn bundled_file(&self, model: &ModelInfo) -> Option<PathBuf> {
+        let path = self.bundled_dir.as_ref()?.join(model.file);
+        path.is_file().then_some(path)
+    }
+
+    /// Links each model the app ships into the models folder, replacing links
+    /// left pointing elsewhere (the app was moved). Real files, such as an
+    /// earlier download, are left alone.
+    pub fn link_bundled(&self) {
+        for model in CATALOG {
+            let Some(bundled) = self.bundled_file(model) else {
+                continue;
+            };
+            if let Err(e) = self.link(&bundled, &self.path(model)) {
+                eprintln!("[models] couldn't link the bundled {}: {e}", model.name);
+            }
+        }
+    }
+
+    fn link(&self, bundled: &Path, path: &Path) -> std::io::Result<()> {
+        match std::fs::symlink_metadata(path) {
+            Ok(meta) if !meta.file_type().is_symlink() => return Ok(()),
+            Ok(_) if std::fs::read_link(path)? == bundled => return Ok(()),
+            Ok(_) => std::fs::remove_file(path)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        std::fs::create_dir_all(&self.dir)?;
+        std::os::unix::fs::symlink(bundled, path)
     }
 
     /// Nothing panics while holding this lock and the map is valid after every
@@ -216,6 +257,7 @@ impl ModelStore {
                     } else {
                         0
                     },
+                bundled: self.bundled_file(m).is_some(),
             })
             .collect()
     }
@@ -227,9 +269,14 @@ impl ModelStore {
         }
     }
 
+    /// Removes a model and its encoder. A bundled model keeps its link, so
+    /// only the encoder goes.
     pub fn delete(&self, id: &str) -> Result<(), String> {
         let model = find(id).ok_or("Unknown model")?;
-        let mut paths = vec![self.path(model)];
+        let mut paths = Vec::new();
+        if self.bundled_file(model).is_none() {
+            paths.push(self.path(model));
+        }
         // Large Turbo and its compressed build share one encoder; keep it while either is installed.
         if let Some(coreml) = self.coreml_path(model) {
             let shared = CATALOG.iter().any(|other| {
@@ -511,7 +558,7 @@ mod tests {
             let root = std::env::temp_dir().join(format!("bm-speak-test-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir_all(&root).unwrap();
             Self {
-                store: ModelStore::new(root.clone()),
+                store: ModelStore::new(root.clone(), None),
                 root,
             }
         }
@@ -529,7 +576,7 @@ mod tests {
 
     #[test]
     fn whisper_assets_add_the_encoder_only_when_asked_and_supported() {
-        let store = ModelStore::new(PathBuf::from("/models"));
+        let store = ModelStore::new(PathBuf::from("/models"), None);
         let model = find("large-v3-turbo-q5").unwrap();
 
         let plain = store.assets(model, false);
@@ -561,7 +608,7 @@ mod tests {
 
     #[test]
     fn large_encoders_are_an_optional_extra() {
-        let store = ModelStore::new(PathBuf::from("/nonexistent/models"));
+        let store = ModelStore::new(PathBuf::from("/nonexistent/models"), None);
         let statuses = store.statuses();
         assert_eq!(statuses.len(), CATALOG.len());
         let turbo = statuses
@@ -628,7 +675,7 @@ mod tests {
 
     #[test]
     fn active_entry_is_removed_when_a_download_is_dropped() {
-        let store = ModelStore::new(PathBuf::from("/models"));
+        let store = ModelStore::new(PathBuf::from("/models"), None);
         store
             .active()
             .insert("large-v3-turbo-q5".into(), Arc::new(AtomicBool::new(false)));
@@ -649,5 +696,42 @@ mod tests {
             with_suffix(Path::new("/m/enc.mlmodelc"), ".tiny.extracting"),
             PathBuf::from("/m/enc.mlmodelc.tiny.extracting")
         );
+    }
+
+    #[test]
+    fn bundled_models_are_linked_in_and_survive_delete() {
+        let temp = TempStore::new();
+        let bundle = temp.root.join("bundle");
+        std::fs::create_dir_all(&bundle).unwrap();
+        let model = &CATALOG[0];
+        std::fs::write(bundle.join(model.file), b"ggml").unwrap();
+        let store = ModelStore::new(temp.root.join("models"), Some(bundle.clone()));
+
+        store.link_bundled();
+        assert!(store.is_downloaded(model.id));
+        assert!(store.statuses()[0].bundled);
+        assert_eq!(
+            std::fs::read_link(store.path(model)).unwrap(),
+            bundle.join(model.file)
+        );
+
+        // Deleting only removes the encoder.
+        let encoder = store.coreml_path(model).unwrap();
+        std::fs::create_dir_all(&encoder).unwrap();
+        store.delete(model.id).unwrap();
+        assert!(store.is_downloaded(model.id));
+        assert!(!encoder.exists());
+
+        // A moved app leaves a stale link, which is replaced.
+        let moved = temp.root.join("moved");
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::rename(bundle.join(model.file), moved.join(model.file)).unwrap();
+        let store = ModelStore::new(temp.root.join("models"), Some(moved.clone()));
+        store.link_bundled();
+        assert_eq!(
+            std::fs::read_link(store.path(model)).unwrap(),
+            moved.join(model.file)
+        );
+        assert!(store.is_downloaded(model.id));
     }
 }
