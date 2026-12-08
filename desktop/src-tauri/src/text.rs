@@ -1,8 +1,7 @@
 //! Post-processing applied to raw transcripts before they are pasted.
 //!
-//! Ported from the macOS app so both produce the same text:
-//! `WhisperService.normalizedTranscription`, `DictionaryService.apply` and
-//! `SmartTrailingPunctuation`. The tests at the bottom mirror the Swift tests.
+//! Whitespace normalization, dictionary replacements, filler removal and smart
+//! trailing punctuation.
 
 use std::sync::LazyLock;
 
@@ -94,8 +93,8 @@ static NOISE_LABEL: LazyLock<Regex> = LazyLock::new(|| {
 
 static WHITESPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect(STATIC_PATTERN));
 
-// The Swift pattern ends in a lookahead, `(?=$|[\s,.;:!?])`, which the regex crate
-// doesn't support. `remove_fillers` checks that boundary by hand instead.
+// A lookahead, `(?=$|[\s,.;:!?])`, would be simplest, but the regex crate
+// doesn't support it. `remove_fillers` checks that boundary by hand instead.
 static FILLER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(^|[\s,.;:!?])(?:uh+|um+|umm+|uhm+|erm+|hmm+)").expect(STATIC_PATTERN)
 });

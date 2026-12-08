@@ -81,7 +81,7 @@ pub fn place(app: &AppHandle, position: PillPosition) {
 }
 
 /// Top-left corner of the pill window within a work area, all in physical pixels
-/// with y growing downwards. Same layout as the macOS app's `PillPosition`.
+/// with y growing downwards.
 fn origin(
     position: PillPosition,
     (area_x, area_y, area_w, area_h): (i32, i32, i32, i32),

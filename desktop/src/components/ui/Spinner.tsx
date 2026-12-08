@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-/** A ring with a fading tail, matching the macOS app's spinner. Inherits text color. */
+/** A ring with a fading tail. Inherits text color. */
 export function Spinner({ size = 14, className }: { size?: number; className?: string }) {
   const stroke = Math.max(1.5, size / 7);
   return (

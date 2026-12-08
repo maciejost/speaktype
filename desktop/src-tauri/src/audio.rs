@@ -65,7 +65,7 @@ pub fn list_input_devices() -> Vec<InputDevice> {
                 .description()
                 .map(|d| d.name().to_string())
                 .unwrap_or_else(|_| id.clone());
-            // Same filter as the macOS app: Teams installs a virtual mic that records nothing useful.
+            // Teams installs a virtual mic that records nothing useful.
             if name.to_lowercase().contains("microsoft teams") {
                 return None;
             }
@@ -249,10 +249,9 @@ where
         .map_err(|e| format!("Couldn't open the microphone: {e}"))
 }
 
-/// Turns incoming audio into a steady 0..1 loudness for the pill's waveform,
-/// the same way the macOS app does: loudness in decibels rather than raw
-/// amplitude, a gate so room noise stays flat, and smoothing that rises fast
-/// and falls slowly.
+/// Turns incoming audio into a steady 0..1 loudness for the pill's waveform:
+/// loudness in decibels rather than raw amplitude, a gate so room noise stays
+/// flat, and smoothing that rises fast and falls slowly.
 struct LevelMeter {
     sum_squares: f64,
     count: usize,

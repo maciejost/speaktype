@@ -300,7 +300,7 @@ pub async fn open_permission_settings(app: AppHandle, kind: PermissionKind) -> C
         .map_err(|e| e.to_string())
 }
 
-// ---- Windows ----
+// ---- App windows ----
 
 /// Opens the main window, optionally on a screen such as "settings" or "history".
 #[tauri::command]

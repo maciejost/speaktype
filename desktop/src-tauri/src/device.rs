@@ -52,8 +52,7 @@ pub fn detect() -> DeviceInfo {
     }
 }
 
-/// Same shape as the macOS app's estimate: newer Apple Silicon scores higher,
-/// and more cores add a little.
+/// Newer Apple Silicon scores higher, and more cores add a little.
 fn performance_tier(chip: &str, cores: usize, gpu: bool) -> f64 {
     let base = match apple_silicon_generation(chip) {
         Some(generation) => (0.6 + (generation as f64 - 1.0) * 0.12).min(1.0),

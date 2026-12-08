@@ -35,7 +35,7 @@ impl Whisper {
 
     pub fn transcribe(&mut self, samples: &[f32], language: &str) -> Result<String, String> {
         // Greedy decoding at temperature 0 with whisper.cpp's usual temperature
-        // fallback, matching the defaults the macOS app gets from WhisperKit.
+        // fallback, matching WhisperKit's defaults.
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(if language == "auto" {
             None

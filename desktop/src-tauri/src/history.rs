@@ -1,7 +1,7 @@
 //! Past dictations and usage stats, stored as JSON in the app's data directory.
 //!
 //! Stats are kept in their own file so clearing or deleting history doesn't
-//! reset the Dashboard and Statistics numbers, matching the macOS app.
+//! reset the Dashboard and Statistics numbers.
 //!
 //! Changes apply in memory first and are then saved. If saving fails the error
 //! is returned, and the change is written with the next successful save.

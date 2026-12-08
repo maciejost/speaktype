@@ -11,7 +11,7 @@ import { showLanguageMenu, showMicrophoneMenu, showModeMenu } from "@/lib/menus"
 const WAVE_BARS = 34;
 const WAVE_HEIGHT = 22;
 
-// Pill sizes per phase, from the macOS recorder.
+// Pill sizes per phase.
 const SIZES = {
   idle: { width: 58, height: 24 },
   warming: { width: 320, height: 44 },

@@ -127,7 +127,7 @@ export function formatCompact(n: number) {
   return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
 }
 
-/** Speed tiers from the macOS app. */
+/** Speed tiers. */
 export function speedTier(score: number) {
   if (score >= 9.5) return "Blazing";
   if (score >= 8.5) return "Very fast";
@@ -151,5 +151,5 @@ export function formatMinutesSaved(minutes: number) {
   return `${formatNumber(hours < 100 ? Math.round(hours * 10) / 10 : Math.round(hours))}h`;
 }
 
-/** Typing speed used to estimate time saved, as in the macOS app. */
+/** Typing speed used to estimate time saved. */
 export const TYPING_WORDS_PER_MINUTE = 40;
