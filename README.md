@@ -1,17 +1,10 @@
 # BM Speak
 
-Diktering uten nett for macOS. Hold inne en tast, snakk, slipp – så havner teksten der markøren står. Talen gjøres om til tekst på Macen din, og ingenting sendes noe sted.
+Diktering uten nett for macOS. Hold inne en tast, snakk, slipp – så ligger teksten klar til innliming. Talen gjøres om til tekst på Macen din, og ingenting sendes noe sted.
 
-Appen virker **uten tilgang til tilgjengelighet** (Accessibility), som ofte er sperret på administrerte Macer:
+Hurtigtasten er ⌃⇧Mellomrom, eller en du velger selv. Teksten kopieres til utklippstavlen, og du limer inn med ⌘V. I [herdr](#herdr) havner den rett i panen. Under Innstillinger kan du i tillegg velge en **ekstra hurtigtast** som virker likt, for eksempel en ledig tast som F18 på et eksternt tastatur.
 
-| | Med tilgjengelighet | Uten tilgjengelighet |
-| --- | --- | --- |
-| Hurtigtast | fn (eller en annen enkelt modifikatortast) | ⌃⇧Mellomrom, eller en egen hurtigtast |
-| Resultat | Limes inn i appen du står i | Kopieres til utklippstavlen; trykk ⌘V |
-
-BM Speak sjekker dette selv. Får appen tilgjengelighet senere, bytter den tilbake til fn og automatisk innliming uten omstart.
-
-Under Innstillinger kan du i tillegg velge en **ekstra hurtigtast** som virker likt, for eksempel en ledig tast som F18 på et eksternt tastatur. Den virker også uten tilgjengelighet.
+Mikrofonen er den eneste tilgangen appen trenger.
 
 Appen har tre faner: **Historikk**, **Ordbok** og **Innstillinger**, i et smalt vindu.
 
@@ -23,13 +16,13 @@ Fagord for utviklere ligger i [`desktop/src-tauri/glossary.txt`](desktop/src-tau
 
 ## herdr
 
-Kjører du kodeagenter som Claude Code i [herdr](https://herdr.dev), skriver BM Speak teksten rett i panen som har fokus i herdr. Det krever ikke tilgjengelighet, og utklippstavlen blir ikke rørt. Det skjer når:
+Kjører du kodeagenter som Claude Code i [herdr](https://herdr.dev), skriver BM Speak teksten rett i panen som har fokus i herdr, uten ⌘V. Utklippstavlen blir ikke rørt. Det skjer når:
 
 - **Send til herdr** er på under Innstillinger (det er det fra start),
 - en terminal (Ghostty, Terminal, iTerm2, kitty, WezTerm, Alacritty, Warp …) er appen du står i, og
 - herdr kjører.
 
-Teksten sendes uten Enter, og linjeskift blir mellomrom, så du kan lese over før du sender. Svarer ikke herdr, limes teksten inn eller kopieres som ellers. BM Speak bruker herdrs lokale socket, `~/.config/herdr/herdr.sock`. For navngitte herdr-sesjoner skriver herdr-pluginen `local.bm-speak` socketen til `~/.local/state/bm-speak/herdr.json` når herdr starter.
+Teksten sendes uten Enter, og linjeskift blir mellomrom, så du kan lese over før du sender. Svarer ikke herdr, kopieres teksten som ellers. BM Speak bruker herdrs lokale socket, `~/.config/herdr/herdr.sock`. For navngitte herdr-sesjoner skriver herdr-pluginen `local.bm-speak` socketen til `~/.local/state/bm-speak/herdr.json` når herdr starter.
 
 Har du flere terminalvinduer, sendes teksten til herdrs fokuserte pane også når et vindu uten herdr er fremst. Slå av **Send til herdr** hvis det er i veien.
 
@@ -40,7 +33,6 @@ BM Speak krever ingen endringer i personverninnstillinger, administratortilgang 
 | Tilgang | Trengs? |
 | --- | --- |
 | Mikrofon | Ja. macOS spør første gang du dikterer; klikk **Tillat**. |
-| Tilgjengelighet | Nei. Valgfritt, for fn og automatisk innliming. |
 | Overvåking av inndata | Nei |
 | Skjermopptak, full disktilgang, automatisering | Nei |
 | Administratorpassord | Nei. Legg appen i Programmer, eller kjør den fra hvor som helst. |
@@ -96,8 +88,8 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings &
 ## Oppbygning
 
 - `desktop/src/`: grensesnittet (React). Farger, typografi og andre designverdier ligger i `src/styles/globals.css`.
-- `desktop/src-tauri/src/`: kjernen (Rust): lyd, transkribering, diktering, innliming, herdr og historikk.
-- `desktop/src-tauri/src/platform/`: det som er spesifikt for macOS: hurtigtaster, tilganger, innlimingssnarveien og hvilken app som er fremst.
+- `desktop/src-tauri/src/`: kjernen (Rust): lyd, transkribering, diktering, utklippstavle, herdr og historikk.
+- `desktop/src-tauri/src/platform/`: det som er spesifikt for macOS: mikrofontilgang og hvilken app som er fremst.
 
 ## Lisens
 
