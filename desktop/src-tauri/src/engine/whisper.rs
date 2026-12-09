@@ -60,6 +60,8 @@ impl Whisper {
         params.set_initial_prompt(prompt);
         params.set_n_threads(thread_count());
         params.set_no_context(true);
+        // Coughs, music and the like aren't words to write down.
+        params.set_suppress_nst(true);
         params.set_no_timestamps(true);
         params.set_print_special(false);
         params.set_print_progress(false);

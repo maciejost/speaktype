@@ -193,6 +193,46 @@ pub fn process(raw: &str, dictionary: &[DictionaryEntry]) -> String {
     strip_trailing_period(&text)
 }
 
+/// Subtitle credits and outros Whisper has learned from video and repeats
+/// over silence or noise.
+const CREDITS: &[&str] = &[
+    "teksting av",
+    "tekstet av",
+    "undertekster av",
+    "undertekst av",
+    "nicolai winther",
+    "ai media",
+    "amara org",
+];
+const OUTROS: &[&str] = &[
+    "you",
+    "thanks for watching",
+    "thank you for watching",
+    "takk for at du så på",
+    "takk for at dere så på",
+    "takk for at du så",
+];
+
+/// Whether a transcript is something Whisper made up rather than heard:
+/// nothing but punctuation, letters outside the Latin alphabet (Norwegian
+/// and English use none), or subtitle credits.
+pub fn is_hallucination(text: &str) -> bool {
+    if !text.chars().any(char::is_alphanumeric) {
+        return true;
+    }
+    let latin = |c: char| matches!(c, '\0'..='\u{24F}' | '\u{1E00}'..='\u{1EFF}');
+    if text.chars().any(|c| c.is_alphabetic() && !latin(c)) {
+        return true;
+    }
+    let words = text
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    CREDITS.iter().any(|credit| words.contains(credit)) || OUTROS.contains(&words.as_str())
+}
+
 /// The patterns below are fixed at compile time and exercised by the tests, so
 /// failing to compile one is a programming error.
 const STATIC_PATTERN: &str = "static regex pattern is valid";
@@ -634,5 +674,31 @@ mod tests {
         assert!(correctable("REST").is_none());
         assert!(correctable("N+1 query").is_none());
         assert!(correctable("@Test").is_none());
+    }
+
+    #[test]
+    fn spots_what_whisper_makes_up() {
+        for made_up in [
+            ".",
+            "…",
+            "и пипупу, пипупу",
+            "ご視聴ありがとうございました",
+            "Teksting av Nicolai Winther",
+            "Undertekster av Ai-Media",
+            "you",
+            "Thanks for watching!",
+            "Takk for at du så på.",
+        ] {
+            assert!(is_hallucination(made_up), "{made_up}");
+        }
+        for heard in [
+            "Kjør testene på nytt",
+            "Fix the bug in the café menu",
+            "Ålesund, Tromsø og Bodø",
+            "Takk for at du så på PR-en min",
+            "Are you there",
+        ] {
+            assert!(!is_hallucination(heard), "{heard}");
+        }
     }
 }

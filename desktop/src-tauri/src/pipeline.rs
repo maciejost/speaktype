@@ -5,7 +5,7 @@ use std::{fmt, sync::MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{
-    AppState, LockExt,
+    AppState, LockExt, audio,
     engine::Engine,
     history::{self, HistoryItem},
     models, text,
@@ -77,6 +77,10 @@ pub fn transcribe(
     if !state.model_path.is_file() {
         return Err(Error::NoModel);
     }
+    // Whisper makes things up from silence, so silence never reaches it.
+    if !audio::has_speech(samples) {
+        return Err(Error::NoSpeech);
+    }
 
     let mut engine = lock_engine(&state, &on_warming);
     if !engine.is_loaded() {
@@ -92,7 +96,7 @@ pub fn transcribe(
     drop(engine);
 
     let text = text::process(&raw, &settings.dictionary);
-    if text.is_empty() {
+    if text.is_empty() || text::is_hallucination(&text) {
         return Err(Error::NoSpeech);
     }
     Ok(text)

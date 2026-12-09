@@ -306,6 +306,28 @@ impl LevelMeter {
     }
 }
 
+/// Whether 16 kHz audio has enough speech-level sound to be worth
+/// transcribing. Whisper makes things up from silence and noise, often in
+/// another language or as subtitle credits.
+pub fn has_speech(samples: &[f32]) -> bool {
+    /// 30 ms frames.
+    const FRAME: usize = WHISPER_SAMPLE_RATE as usize * 3 / 100;
+    /// About -40 dBFS, below quiet speech and above a quiet room.
+    const SPEECH_LEVEL: f32 = 0.1;
+    /// 150 ms of it, so a click or a knock doesn't count.
+    const MIN_FRAMES: usize = 5;
+    samples
+        .chunks(FRAME)
+        .filter(|frame| {
+            let rms = (frame.iter().map(|s| s * s).sum::<f32>() / frame.len() as f32).sqrt();
+            let peak = frame.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
+            level_from_amplitudes(rms, peak) > SPEECH_LEVEL
+        })
+        .take(MIN_FRAMES)
+        .count()
+        >= MIN_FRAMES
+}
+
 /// Maps RMS and peak amplitude (0..1) to a gated 0..1 display level.
 fn level_from_amplitudes(rms: f32, peak: f32) -> f32 {
     let normalize = |amplitude: f32| {
@@ -387,6 +409,25 @@ mod tests {
         let speech = level_from_amplitudes(0.03, 0.1);
         assert!(speech > 0.4 && speech < 0.8, "speech level {speech}");
         assert_eq!(level_from_amplitudes(1.0, 1.0), 1.0);
+    }
+
+    #[test]
+    fn only_speech_level_sound_counts_as_speech() {
+        let second = WHISPER_SAMPLE_RATE as usize;
+        assert!(!has_speech(&vec![0.0; second]));
+        // A quiet room, around -50 dBFS.
+        let room: Vec<f32> = (0..second)
+            .map(|i| 0.003 * ((i % 7) as f32 - 3.0) / 3.0)
+            .collect();
+        assert!(!has_speech(&room));
+        let voice: Vec<f32> = (0..second)
+            .map(|i| 0.1 * (i as f32 * 2.0 * std::f32::consts::PI * 220.0 / second as f32).sin())
+            .collect();
+        assert!(has_speech(&voice));
+        // A knock: one loud frame in silence.
+        let mut knock = vec![0.0; second];
+        knock[1000..1400].copy_from_slice(&voice[1000..1400]);
+        assert!(!has_speech(&knock));
     }
 
     #[test]
