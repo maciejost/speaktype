@@ -1,8 +1,12 @@
-//! Sends dictated text to the focused pane in herdr, the terminal workspace
-//! for coding agents, through its local socket API. The text lands in the pane
-//! without ⌘V, and the clipboard is left alone.
+//! Talks to herdr, the terminal workspace for coding agents, through its
+//! local socket API: types dictated text into a pane, without ⌘V and leaving
+//! the clipboard alone, submits prompts, presses keys and lists agents.
 //!
 //! The API takes one JSON request per line and answers with one JSON line.
+#![allow(
+    dead_code,
+    reason = "kitchen mode starts using the agent functions in a later change"
+)]
 
 use std::{
     fs,
@@ -31,21 +35,131 @@ pub fn find_socket(home: &Path) -> Option<PathBuf> {
         .find(|path| path.exists())
 }
 
+/// An agent herdr knows, with the names it can be asked for by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Agent {
+    pub pane_id: String,
+    /// The agent's own name, its workspace's label and number, and its folder,
+    /// lowercased.
+    pub names: Vec<String>,
+}
+
 /// Types `text` into herdr's focused pane, without pressing Enter. Returns the pane id.
 pub fn send(socket: &Path, text: &str) -> Result<String, String> {
+    let pane_id = focused_pane(socket)?;
+    type_text(socket, &pane_id, text)?;
+    Ok(pane_id)
+}
+
+pub fn focused_pane(socket: &Path) -> Result<String, String> {
     let current = request(socket, "pane.current", json!({}))?;
-    let pane_id = current
+    current
         .pointer("/pane/pane_id")
         .and_then(Value::as_str)
-        .ok_or("herdr didn't say which pane is focused")?
-        .to_string();
+        .map(str::to_string)
+        .ok_or_else(|| "herdr didn't say which pane is focused".to_string())
+}
+
+fn type_text(socket: &Path, pane_id: &str, text: &str) -> Result<(), String> {
     let text = single_line(text);
     request(
         socket,
         "pane.send_text",
         json!({ "pane_id": pane_id, "text": text }),
-    )?;
-    Ok(pane_id)
+    )
+    .map(drop)
+}
+
+/// Submits `text` as a prompt to the agent in `pane_id`, as if typed and sent
+/// with Enter. Panes herdr doesn't see as an agent get the text and Enter.
+pub fn submit(socket: &Path, pane_id: &str, text: &str) -> Result<(), String> {
+    let prompt = request(
+        socket,
+        "agent.prompt",
+        json!({ "target": pane_id, "text": single_line(text) }),
+    );
+    if prompt.is_ok() {
+        return Ok(());
+    }
+    type_text(socket, pane_id, text)?;
+    press(socket, pane_id, &["enter"])
+}
+
+/// Presses `keys` in `pane_id`, using herdr's key names such as "esc" and "enter".
+pub fn press(socket: &Path, pane_id: &str, keys: &[&str]) -> Result<(), String> {
+    request(
+        socket,
+        "pane.send_keys",
+        json!({ "pane_id": pane_id, "keys": keys }),
+    )
+    .map(drop)
+}
+
+pub fn agents(socket: &Path) -> Result<Vec<Agent>, String> {
+    let workspaces = request(socket, "workspace.list", json!({}))?;
+    let agents = request(socket, "agent.list", json!({}))?;
+    Ok(parse_agents(&agents, &workspaces))
+}
+
+fn parse_agents(agents: &Value, workspaces: &Value) -> Vec<Agent> {
+    let empty = Vec::new();
+    let workspaces = workspaces["workspaces"].as_array().unwrap_or(&empty);
+    let workspace = |id: &str| workspaces.iter().find(|w| w["workspace_id"] == id);
+    agents["agents"]
+        .as_array()
+        .unwrap_or(&empty)
+        .iter()
+        .filter_map(|agent| {
+            let pane_id = agent["pane_id"].as_str()?.to_string();
+            let mut names = Vec::new();
+            if let Some(name) = agent["name"].as_str() {
+                names.push(name.to_string());
+            }
+            if let Some(ws) = agent["workspace_id"].as_str().and_then(workspace) {
+                if let Some(label) = ws["label"].as_str() {
+                    names.push(label.to_string());
+                }
+                if let Some(number) = ws["number"].as_u64() {
+                    names.push(number.to_string());
+                }
+            }
+            if let Some(folder) = agent["cwd"].as_str().and_then(|cwd| cwd.rsplit('/').next()) {
+                names.push(folder.to_string());
+            }
+            let names = names
+                .iter()
+                .map(|n| normalize(n))
+                .filter(|n| !n.is_empty())
+                .collect();
+            Some(Agent { pane_id, names })
+        })
+        .collect()
+}
+
+/// The agent `spoken` most likely means: an exact name first, then a name
+/// that contains it.
+pub fn find_agent<'a>(agents: &'a [Agent], spoken: &str) -> Option<&'a Agent> {
+    let spoken = normalize(spoken);
+    if spoken.is_empty() {
+        return None;
+    }
+    agents
+        .iter()
+        .find(|a| a.names.iter().any(|n| *n == spoken))
+        .or_else(|| {
+            agents
+                .iter()
+                .find(|a| a.names.iter().any(|n| n.contains(&spoken)))
+        })
+}
+
+/// Lowercase words without punctuation, as Whisper's spelling of a name varies.
+fn normalize(text: &str) -> String {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Sends one request on a fresh connection and returns its `result`.
@@ -188,5 +302,51 @@ mod tests {
     fn joins_lines_so_nothing_is_submitted() {
         assert_eq!(single_line("one\r\n\n  two  \nthree"), "one two three");
         assert_eq!(single_line("just this"), "just this");
+    }
+
+    #[test]
+    fn submits_as_a_prompt_or_types_and_presses_enter() {
+        let (socket, server) = fake_herdr(&[r#"{"id":"a","result":{"type":"ok"}}"#]);
+        assert_eq!(submit(&socket, "w1:p1", "kjør testene"), Ok(()));
+        let requests = server.join().unwrap();
+        let _ = fs::remove_file(&socket);
+        assert_eq!(requests[0]["method"], "agent.prompt");
+        assert_eq!(
+            requests[0]["params"],
+            json!({ "target": "w1:p1", "text": "kjør testene" })
+        );
+
+        let (socket, server) = fake_herdr(&[
+            r#"{"id":"a","error":{"code":"not_an_agent","message":"no agent in pane"}}"#,
+            r#"{"id":"b","result":{"type":"ok"}}"#,
+            r#"{"id":"c","result":{"type":"ok"}}"#,
+        ]);
+        assert_eq!(submit(&socket, "w1:p1", "kjør testene"), Ok(()));
+        let requests = server.join().unwrap();
+        let _ = fs::remove_file(&socket);
+        assert_eq!(requests[1]["method"], "pane.send_text");
+        assert_eq!(requests[2]["method"], "pane.send_keys");
+        assert_eq!(requests[2]["params"]["keys"], json!(["enter"]));
+    }
+
+    #[test]
+    fn finds_agents_by_name_workspace_or_folder() {
+        let agents = parse_agents(
+            &json!({ "agents": [
+                { "pane_id": "w1:p1", "workspace_id": "w1", "cwd": "/Users/me/code/speaktype" },
+                { "pane_id": "w2:p1", "workspace_id": "w2", "name": "Reviewer" },
+            ]}),
+            &json!({ "workspaces": [
+                { "workspace_id": "w1", "label": "BM Speak", "number": 1 },
+                { "workspace_id": "w2", "label": "review #123 Ny meny", "number": 2 },
+            ]}),
+        );
+        let pane = |spoken| find_agent(&agents, spoken).map(|a| a.pane_id.as_str());
+        assert_eq!(pane("speaktype"), Some("w1:p1"));
+        assert_eq!(pane("BM Speak."), Some("w1:p1"));
+        assert_eq!(pane("reviewer"), Some("w2:p1"));
+        assert_eq!(pane("ny meny"), Some("w2:p1"));
+        assert_eq!(pane("2"), Some("w2:p1"));
+        assert_eq!(pane("kjøkken"), None);
     }
 }
