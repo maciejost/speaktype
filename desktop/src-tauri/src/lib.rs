@@ -5,17 +5,13 @@ mod dictation;
 mod engine;
 mod herdr;
 mod history;
-#[allow(dead_code, reason = "kitchen mode starts using it in a later change")]
 mod inbox;
+mod kitchen;
 mod models;
 mod pill;
 mod pipeline;
 mod platform;
 mod settings;
-#[allow(
-    dead_code,
-    reason = "kitchen mode starts using all of it in a later change"
-)]
 mod speech;
 mod text;
 mod tray;
@@ -200,6 +196,10 @@ pub fn run() {
             let kitchen_mode = app.state::<AppState>().settings().kitchen_mode;
             tray::build(app.handle(), show_tray_icon, kitchen_mode)?;
             apply_kitchen_mode(app.handle(), kitchen_mode);
+            let controller = app.state::<AppState>().controller.clone();
+            inbox::watch(&app.path().home_dir()?, move |reply| {
+                controller.send(Event::Reply(reply));
+            })?;
             Ok(())
         })
         .on_window_event(|window, event| {

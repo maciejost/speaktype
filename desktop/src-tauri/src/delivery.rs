@@ -1,6 +1,7 @@
 //! Hands transcripts to the user: typed into herdr's focused pane when it's
 //! wanted and herdr answers, or else copied to the clipboard for ⌘V. Neither
-//! needs a permission.
+//! needs a permission. In kitchen mode it also submits prompts to an agent,
+//! presses keys and looks agents up, so herdr's socket never blocks dictation.
 //!
 //! One thread owns the clipboard for the app's lifetime.
 
@@ -14,17 +15,55 @@ use arboard::Clipboard;
 
 use crate::herdr;
 
-struct Job {
-    text: String,
-    /// herdr's socket, to try before the clipboard.
-    herdr: Option<PathBuf>,
+#[allow(
+    dead_code,
+    reason = "voice commands start pressing keys and finding agents next"
+)]
+enum Job {
+    Copy {
+        text: String,
+    },
+    /// Type into herdr's focused pane, or copy if that fails.
+    Type {
+        text: String,
+        socket: PathBuf,
+    },
+    /// Submit a prompt to `pane_id`, or the focused pane. Copies the text if that fails.
+    Submit {
+        text: String,
+        socket: PathBuf,
+        pane_id: Option<String>,
+    },
+    Press {
+        socket: PathBuf,
+        pane_id: String,
+        keys: &'static [&'static str],
+    },
+    FindAgent {
+        socket: PathBuf,
+        spoken: String,
+    },
 }
 
-/// Where a transcript ended up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What became of a job.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Delivered {
+    /// Typed into herdr's focused pane.
     Herdr,
     Copied,
+    /// Submitted as a prompt to the agent in this pane.
+    Submitted {
+        pane_id: String,
+    },
+    Pressed,
+    /// The pane of the agent the user asked for, if one matched.
+    Found {
+        pane_id: Option<String>,
+    },
+    /// herdr couldn't do what was asked. A prompt is copied instead.
+    Failed {
+        error: String,
+    },
 }
 
 /// Handle to the delivery thread. Cloning it is cheap; the thread exits once
@@ -34,9 +73,13 @@ pub struct Delivery {
     tx: Sender<Job>,
 }
 
+#[allow(
+    dead_code,
+    reason = "voice commands start pressing keys and finding agents next"
+)]
 impl Delivery {
-    /// `on_delivered` hears where each transcript ended up. It runs on the
-    /// delivery thread, and isn't called when the clipboard is unavailable.
+    /// `on_delivered` hears what became of each job. It runs on the delivery
+    /// thread, and isn't called when the clipboard is unavailable.
     pub fn spawn(on_delivered: impl Fn(Delivered) + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel::<Job>();
         let spawned = thread::Builder::new()
@@ -44,27 +87,67 @@ impl Delivery {
             .spawn(move || {
                 // Created on first use and retried if that fails.
                 let mut clipboard = None;
-                for job in rx {
-                    if let Some(socket) = &job.herdr {
-                        match herdr::send(socket, &job.text) {
-                            Ok(_) => {
-                                on_delivered(Delivered::Herdr);
-                                continue;
-                            }
-                            Err(e) => eprintln!("[herdr] {e}, copying instead"),
-                        }
-                    }
+                let mut copy = |text: String| -> Option<Delivered> {
                     if clipboard.is_none() {
                         clipboard = Clipboard::new()
                             .map_err(|e| eprintln!("[clipboard] unavailable: {e}"))
                             .ok();
                     }
-                    let Some(clipboard) = clipboard.as_mut() else {
-                        continue;
+                    match clipboard.as_mut()?.set_text(text) {
+                        Ok(()) => Some(Delivered::Copied),
+                        Err(e) => {
+                            eprintln!("[clipboard] couldn't copy: {e}");
+                            None
+                        }
+                    }
+                };
+                for job in rx {
+                    let delivered = match job {
+                        Job::Copy { text } => copy(text),
+                        Job::Type { text, socket } => match herdr::send(&socket, &text) {
+                            Ok(_) => Some(Delivered::Herdr),
+                            Err(e) => {
+                                eprintln!("[herdr] {e}, copying instead");
+                                copy(text)
+                            }
+                        },
+                        Job::Submit {
+                            text,
+                            socket,
+                            pane_id,
+                        } => {
+                            let submitted = pane_id
+                                .map_or_else(|| herdr::focused_pane(&socket), Ok)
+                                .and_then(|pane_id| {
+                                    herdr::submit(&socket, &pane_id, &text).map(|()| pane_id)
+                                });
+                            match submitted {
+                                Ok(pane_id) => Some(Delivered::Submitted { pane_id }),
+                                Err(error) => {
+                                    eprintln!("[herdr] {error}, copying instead");
+                                    copy(text);
+                                    Some(Delivered::Failed { error })
+                                }
+                            }
+                        }
+                        Job::Press {
+                            socket,
+                            pane_id,
+                            keys,
+                        } => Some(match herdr::press(&socket, &pane_id, keys) {
+                            Ok(()) => Delivered::Pressed,
+                            Err(error) => Delivered::Failed { error },
+                        }),
+                        Job::FindAgent { socket, spoken } => Some(match herdr::agents(&socket) {
+                            Ok(agents) => Delivered::Found {
+                                pane_id: herdr::find_agent(&agents, &spoken)
+                                    .map(|agent| agent.pane_id.clone()),
+                            },
+                            Err(error) => Delivered::Failed { error },
+                        }),
                     };
-                    match clipboard.set_text(job.text) {
-                        Ok(()) => on_delivered(Delivered::Copied),
-                        Err(e) => eprintln!("[clipboard] couldn't copy: {e}"),
+                    if let Some(delivered) = delivered {
+                        on_delivered(delivered);
                     }
                 }
             });
@@ -76,17 +159,35 @@ impl Delivery {
         Self { tx }
     }
 
-    /// Queues `text` to be copied to the clipboard. Returns immediately.
+    /// Queues `text` to be copied to the clipboard. Returns immediately, as do the rest.
     pub fn copy(&self, text: String) {
-        let _ = self.tx.send(Job { text, herdr: None });
+        let _ = self.tx.send(Job::Copy { text });
     }
 
-    /// Queues `text` to be typed into herdr's focused pane, or copied if that
-    /// fails. Returns immediately.
+    /// Queues `text` to be typed into herdr's focused pane, or copied if that fails.
     pub fn send_to_herdr(&self, text: String, socket: PathBuf) {
-        let _ = self.tx.send(Job {
+        let _ = self.tx.send(Job::Type { text, socket });
+    }
+
+    /// Queues `text` to be submitted to the agent in `pane_id`, or in the focused pane.
+    pub fn submit(&self, text: String, socket: PathBuf, pane_id: Option<String>) {
+        let _ = self.tx.send(Job::Submit {
             text,
-            herdr: Some(socket),
+            socket,
+            pane_id,
         });
+    }
+
+    pub fn press(&self, socket: PathBuf, pane_id: String, keys: &'static [&'static str]) {
+        let _ = self.tx.send(Job::Press {
+            socket,
+            pane_id,
+            keys,
+        });
+    }
+
+    /// Queues a lookup of the agent `spoken` names.
+    pub fn find_agent(&self, socket: PathBuf, spoken: String) {
+        let _ = self.tx.send(Job::FindAgent { socket, spoken });
     }
 }

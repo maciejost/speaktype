@@ -1,0 +1,137 @@
+//! Kitchen mode's memory: which agents were prompted by voice, where the next
+//! prompt goes, and what to say when they reply. Pure, so the controller does
+//! the talking to herdr and the speaker.
+
+use std::collections::HashSet;
+
+use regex::Regex;
+
+use crate::{
+    inbox::{Reply, ReplyKind},
+    speech,
+};
+
+/// About half a minute of speech.
+const MAX_SPOKEN_CHARS: usize = 600;
+
+#[derive(Debug, Default)]
+pub struct Kitchen {
+    /// Panes prompted by voice. Only their replies are read aloud.
+    prompted: HashSet<String>,
+    /// Where the next prompt goes: the pane last prompted or switched to.
+    /// `None` means herdr's focused pane.
+    pub current: Option<String>,
+    /// The last thing read aloud, for "gjenta".
+    pub last_spoken: Option<String>,
+    /// A pane whose agent is waiting for a permission decision.
+    pub permission: Option<String>,
+}
+
+impl Kitchen {
+    pub fn submitted(&mut self, pane_id: String) {
+        if self.permission.as_ref() == Some(&pane_id) {
+            self.permission = None;
+        }
+        self.prompted.insert(pane_id.clone());
+        self.current = Some(pane_id);
+    }
+
+    /// What to say about `reply`, if it comes from an agent prompted by voice.
+    pub fn reply(&mut self, reply: &Reply) -> Option<String> {
+        if !self.prompted.contains(&reply.pane_id) {
+            return None;
+        }
+        let spoken = match reply.kind {
+            ReplyKind::Stop => {
+                if self.permission.as_ref() == Some(&reply.pane_id) {
+                    self.permission = None;
+                }
+                let text = speech::for_speech(&reply.text, MAX_SPOKEN_CHARS);
+                if text.is_empty() {
+                    "Claude er ferdig.".to_string()
+                } else {
+                    text
+                }
+            }
+            ReplyKind::Permission => {
+                self.permission = Some(reply.pane_id.clone());
+                format!("{} Si ja eller nei.", permission_question(&reply.text))
+            }
+        };
+        self.last_spoken = Some(spoken.clone());
+        Some(spoken)
+    }
+}
+
+/// Claude Code's "Claude needs your permission to use Bash" in Norwegian.
+fn permission_question(message: &str) -> String {
+    let tool = Regex::new(r"(?i)permission to use (.+?)\.?$").expect("valid regex");
+    match tool.captures(message.trim()) {
+        Some(c) => format!("Claude vil bruke {}.", &c[1]),
+        None => "Claude trenger tillatelse.".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reply(pane: &str, kind: ReplyKind, text: &str) -> Reply {
+        Reply {
+            pane_id: pane.into(),
+            kind,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn reads_replies_only_from_agents_prompted_by_voice() {
+        let mut kitchen = Kitchen::default();
+        assert_eq!(
+            kitchen.reply(&reply("w1:p1", ReplyKind::Stop, "Hei.")),
+            None
+        );
+
+        kitchen.submitted("w1:p1".into());
+        assert_eq!(kitchen.current.as_deref(), Some("w1:p1"));
+        assert_eq!(
+            kitchen.reply(&reply("w1:p1", ReplyKind::Stop, "Testene er **grønne**.")),
+            Some("Testene er grønne.".to_string())
+        );
+        assert_eq!(kitchen.last_spoken.as_deref(), Some("Testene er grønne."));
+        assert_eq!(
+            kitchen.reply(&reply("w2:p1", ReplyKind::Stop, "Hei.")),
+            None
+        );
+        assert_eq!(
+            kitchen.reply(&reply("w1:p1", ReplyKind::Stop, "```\nkode\n```")),
+            Some("(kode)".to_string())
+        );
+    }
+
+    #[test]
+    fn asks_about_permissions_until_answered() {
+        let mut kitchen = Kitchen::default();
+        kitchen.submitted("w1:p1".into());
+        assert_eq!(
+            kitchen.reply(&reply(
+                "w1:p1",
+                ReplyKind::Permission,
+                "Claude needs your permission to use Bash"
+            )),
+            Some("Claude vil bruke Bash. Si ja eller nei.".to_string())
+        );
+        assert_eq!(kitchen.permission.as_deref(), Some("w1:p1"));
+
+        kitchen.reply(&reply("w1:p1", ReplyKind::Stop, "Ferdig."));
+        assert_eq!(kitchen.permission, None, "the turn ended");
+
+        kitchen.reply(&reply("w1:p1", ReplyKind::Permission, "Something else"));
+        assert_eq!(
+            kitchen.last_spoken.as_deref(),
+            Some("Claude trenger tillatelse. Si ja eller nei.")
+        );
+        kitchen.submitted("w1:p1".into());
+        assert_eq!(kitchen.permission, None, "a new prompt moves on");
+    }
+}

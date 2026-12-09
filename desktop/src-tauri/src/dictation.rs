@@ -30,6 +30,8 @@ use crate::{
     delivery::{Delivered, Delivery},
     herdr,
     history::now_ms,
+    inbox::Reply,
+    kitchen::Kitchen,
     pill::{self, PillState},
     pipeline, platform,
     settings::RecordingMode,
@@ -42,6 +44,10 @@ const STOPPING: &str = "Stopper transkribering…";
 const COPIED: &str = "Kopiert – trykk ⌘V for å lime inn";
 const SENDING_TO_HERDR: &str = "Sender til herdr…";
 const SENT_TO_HERDR: &str = "Sendt til herdr";
+const SENDING_TO_CLAUDE: &str = "Sender til Claude…";
+const SENT_TO_CLAUDE: &str = "Sendt til Claude";
+const NO_HERDR: &str = "Fant ikke herdr. Teksten er kopiert.";
+const NOT_SENT: &str = "Fikk ikke sendt til Claude. Teksten er kopiert.";
 
 /// How long status messages stay in the pill.
 const ERROR_MESSAGE: Duration = Duration::from_millis(2000);
@@ -80,8 +86,10 @@ pub enum Event {
     },
     /// Settings changed: the pill may need to appear, hide or move.
     RefreshPill,
-    /// A transcript reached herdr or the clipboard.
+    /// A transcript reached herdr or the clipboard, or a herdr job finished.
     Delivered(Delivered),
+    /// Claude Code replied, through the hook's inbox.
+    Reply(Reply),
 }
 
 type Outcome = Result<String, pipeline::Error>;
@@ -208,6 +216,7 @@ impl Controller {
             hotkey_down: false,
             owns_cancel_key: false,
             next_id: 0,
+            kitchen: Kitchen::default(),
         };
         thread::Builder::new()
             .name("dictation".into())
@@ -281,6 +290,7 @@ struct Session {
     /// Whether this session registered Escape, as opposed to the user's hotkey being Escape.
     owns_cancel_key: bool,
     next_id: u64,
+    kitchen: Kitchen,
 }
 
 impl Session {
@@ -302,6 +312,13 @@ impl Session {
                 }
             }
             Event::Delivered(delivered) => self.delivered(delivered),
+            Event::Reply(reply) => {
+                if self.state().settings().kitchen_mode
+                    && let Some(text) = self.kitchen.reply(&reply)
+                {
+                    self.speak(&text);
+                }
+            }
             Event::RefreshPill => {
                 if matches!(self.phase, Phase::Idle) {
                     pill::place(&self.app);
@@ -312,6 +329,11 @@ impl Session {
     }
 
     fn input(&mut self, input: Input) {
+        // Pressing the hotkey cuts a reading short, and starts the next dictation.
+        if matches!(input, Input::HotkeyDown | Input::Toggle) && self.state().speaker.is_speaking()
+        {
+            self.state().speaker.stop();
+        }
         let mode = self.state().settings().recording_mode;
         match decide(input, self.phase.activity(), mode, &mut self.hotkey_down) {
             Action::Nothing => {}
@@ -432,6 +454,9 @@ impl Session {
     /// Sends a transcript to herdr when a terminal is in front and herdr is
     /// running, and otherwise copies it.
     fn deliver(&mut self, text: String) {
+        if self.state().settings().kitchen_mode {
+            return self.submit(text);
+        }
         if let Some(socket) = self.herdr_socket() {
             self.flash(SENDING_TO_HERDR, SENDING_MESSAGE);
             self.delivery.send_to_herdr(text, socket);
@@ -439,6 +464,27 @@ impl Session {
             self.flash(COPIED, COPIED_MESSAGE);
             self.delivery.copy(text);
         }
+    }
+
+    /// Kitchen mode: submits `text` to the current agent, or herdr's focused pane.
+    fn submit(&mut self, text: String) {
+        let Some(socket) = self.any_herdr_socket() else {
+            self.delivery.copy(text);
+            self.flash(NO_HERDR, ERROR_MESSAGE);
+            return self.speak(NO_HERDR);
+        };
+        self.flash(SENDING_TO_CLAUDE, SENDING_MESSAGE);
+        self.delivery
+            .submit(text, socket, self.kitchen.current.clone());
+    }
+
+    fn any_herdr_socket(&self) -> Option<PathBuf> {
+        herdr::find_socket(&self.app.path().home_dir().ok()?)
+    }
+
+    fn speak(&self, text: &str) {
+        let voice = self.state().settings().voice;
+        self.state().speaker.speak(text, &voice, || {});
     }
 
     fn herdr_socket(&self) -> Option<PathBuf> {
@@ -449,6 +495,15 @@ impl Session {
     }
 
     fn delivered(&mut self, delivered: Delivered) {
+        match &delivered {
+            Delivered::Submitted { pane_id } => self.kitchen.submitted(pane_id.clone()),
+            Delivered::Failed { error } if self.state().settings().kitchen_mode => {
+                eprintln!("[kitchen] {error}");
+                self.speak(NOT_SENT);
+            }
+            _ => {}
+        }
+
         let showing_message = matches!(self.phase, Phase::Message { .. });
         // A newer dictation has the pill.
         if !showing_message && !matches!(self.phase, Phase::Idle) {
@@ -456,9 +511,16 @@ impl Session {
         }
         match delivered {
             Delivered::Herdr if showing_message => self.flash(SENT_TO_HERDR, SENT_MESSAGE),
-            Delivered::Herdr => {}
+            Delivered::Submitted { .. } if showing_message => {
+                self.flash(SENT_TO_CLAUDE, SENT_MESSAGE);
+            }
             // The user needs to know to paste, even after "Sending" timed out.
             Delivered::Copied => self.flash(COPIED, COPIED_MESSAGE),
+            Delivered::Failed { .. } => self.flash(NOT_SENT, ERROR_MESSAGE),
+            Delivered::Herdr
+            | Delivered::Submitted { .. }
+            | Delivered::Pressed
+            | Delivered::Found { .. } => {}
         }
     }
 
