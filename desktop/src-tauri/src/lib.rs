@@ -5,6 +5,8 @@ mod dictation;
 mod engine;
 mod herdr;
 mod history;
+#[allow(dead_code, reason = "kitchen mode starts using it in a later change")]
+mod inbox;
 mod models;
 mod pill;
 mod pipeline;
