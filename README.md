@@ -26,6 +26,29 @@ Teksten sendes uten Enter, og linjeskift blir mellomrom, så du kan lese over f�
 
 Har du flere terminalvinduer, sendes teksten til herdrs fokuserte pane også når et vindu uten herdr er fremst. Slå av **Send til herdr** hvis det er i veien.
 
+## Kjøkkenmodus
+
+Snakk med Claude Code i herdr uten å se på skjermen, for eksempel mens du vasker opp. Slå på **Kjøkkenmodus** fra menylinjen eller under Innstillinger. Da:
+
+- sendes dikteringen med Enter til agenten du sist snakket med, eller panen som har fokus i herdr
+- holder ett trykk på hurtigtasten: opptaket stopper av seg selv når du tier (bakgrunnsstøy som rennende vann teller ikke som tale)
+- leses svaret opp når Claude er ferdig, uten kode, tabeller og lenker, og lange svar stopper etter et halvt minutt («Resten står i panen.»). Spør Claude om tillatelse, sier BM Speak det.
+- stopper et trykk på hurtigtasten opplesingen og starter neste diktering
+
+Si én av disse i stedet for en prompt:
+
+| Si | Hva skjer |
+| --- | --- |
+| «stopp» | slutter å lese opp |
+| «gjenta» | leser forrige svar på nytt |
+| «avbryt» | avbryter Claude (Esc) |
+| «bytt til …» | neste prompt går til agenten med det navnet, workspacet eller mappa |
+| «ja», «nei», «en», «to», «tre» | svarer på et spørsmål om tillatelse (bare når et venter) |
+
+Med **Lytt etter «Claude»** trenger du ikke hurtigtasten: BM Speak lytter hele tiden i kjøkkenmodus og reagerer på det som starter med «Claude, …» («Claude, kjør testene», «Claude, stopp»). Bare «Claude» starter en diktering. Det du sier uten «Claude» først, blir ikke lagret. Lyttingen tar pause mens svaret leses opp.
+
+Svarene kommer fra en Claude Code-hook (`claude-sandbox/hooks/bm-speak.sh` i [maciejost/setup](https://github.com/maciejost/setup)), som legger dem i `~/.local/state/bm-speak/inbox/` mens kjøkkenmodus er på. Opplesingen bruker macOS sin innebygde stemme. Velg stemme og prøv den under Innstillinger, og last ned en bedre norsk stemme under Systeminnstillinger → Tilgjengelighet → Opplest innhold.
+
 ## Tilganger
 
 BM Speak krever ingen endringer i personverninnstillinger, administratortilgang eller unntak i MDM:
