@@ -145,7 +145,7 @@ pub fn find_agent<'a>(agents: &'a [Agent], spoken: &str) -> Option<&'a Agent> {
     }
     agents
         .iter()
-        .find(|a| a.names.iter().any(|n| *n == spoken))
+        .find(|a| a.names.contains(&spoken))
         .or_else(|| {
             agents
                 .iter()
