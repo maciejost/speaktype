@@ -10,6 +10,7 @@
 //! tested without a microphone or windows.
 
 use std::{
+    collections::VecDeque,
     mem,
     panic::{self, AssertUnwindSafe},
     path::PathBuf,
@@ -234,6 +235,7 @@ impl Controller {
             kitchen: Kitchen::default(),
             listening: None,
             checking: false,
+            to_read: VecDeque::new(),
         };
         thread::Builder::new()
             .name("dictation".into())
@@ -242,6 +244,7 @@ impl Controller {
                     // A bug in one event shouldn't end dictation for the rest of the run.
                     let handled = panic::catch_unwind(AssertUnwindSafe(|| {
                         session.handle(event);
+                        session.read_next();
                         session.refresh_listening();
                     }));
                     if handled.is_err() {
@@ -315,6 +318,8 @@ struct Session {
     listening: Option<(Recording, u64)>,
     /// The listener's last utterance is being transcribed.
     checking: bool,
+    /// Replies waiting to be read aloud, after the dictation or reading in progress.
+    to_read: VecDeque<String>,
 }
 
 impl Session {
@@ -359,7 +364,7 @@ impl Session {
                 if self.state().settings().kitchen_mode
                     && let Some(text) = self.kitchen.reply(&reply)
                 {
-                    self.speak(&text);
+                    self.to_read.push_back(text);
                 }
             }
             Event::RefreshPill => {
@@ -560,7 +565,7 @@ impl Session {
         let answers_permission =
             matches!(command, Command::Allow | Command::Deny | Command::Choose(_));
         let keys: &'static [&'static str] = match command {
-            Command::Stop => return,
+            Command::Stop => return self.to_read.clear(),
             Command::Repeat => {
                 let text = self.kitchen.last_spoken.clone();
                 return self.speak(text.as_deref().unwrap_or(NOTHING_TO_REPEAT));
@@ -603,6 +608,20 @@ impl Session {
         self.state()
             .speaker
             .speak(text, &voice, move || controller.send(Event::SpeechDone));
+    }
+
+    /// Reads the next waiting reply, unless something is being dictated or read.
+    fn read_next(&mut self) {
+        if !self.state().settings().kitchen_mode {
+            return self.to_read.clear();
+        }
+        let idle = matches!(self.phase, Phase::Idle | Phase::Message { .. });
+        if !idle || self.checking || self.state().speaker.is_speaking() {
+            return;
+        }
+        if let Some(text) = self.to_read.pop_front() {
+            self.speak(&text);
+        }
     }
 
     /// Keeps the wake word listener running while it's wanted: kitchen mode
