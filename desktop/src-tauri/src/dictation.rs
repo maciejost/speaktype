@@ -18,7 +18,7 @@ use std::{
         mpsc::{self, Sender},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -35,6 +35,7 @@ use crate::{
     pill::{self, PillState},
     pipeline, platform,
     settings::RecordingMode,
+    vad::{Heard, Vad},
 };
 
 const CANCEL_KEY: &str = "Escape";
@@ -91,6 +92,11 @@ pub enum Event {
     Delivered(Delivered),
     /// Claude Code replied, through the hook's inbox.
     Reply(Reply),
+    /// Kitchen mode heard the end of speech, or no speech, in a recording.
+    Heard {
+        recording: u64,
+        heard: Heard,
+    },
 }
 
 type Outcome = Result<String, pipeline::Error>;
@@ -167,7 +173,7 @@ fn decide(input: Input, activity: Activity, mode: RecordingMode, hotkey_down: &m
 
 enum Phase {
     Idle,
-    Recording(Recording),
+    Recording(Recording, u64),
     Transcribing {
         session: u64,
         /// Escape was pressed while recording.
@@ -183,7 +189,7 @@ impl Phase {
     fn activity(&self) -> Activity {
         match self {
             Phase::Idle | Phase::Message { .. } => Activity::Idle,
-            Phase::Recording(_) => Activity::Recording,
+            Phase::Recording(..) => Activity::Recording,
             Phase::Transcribing { .. } => Activity::Transcribing,
         }
     }
@@ -313,6 +319,16 @@ impl Session {
                 }
             }
             Event::Delivered(delivered) => self.delivered(delivered),
+            Event::Heard { recording, heard } => {
+                if matches!(self.phase, Phase::Recording(_, id) if id == recording) {
+                    match heard {
+                        Heard::SpeechEnded => self.stop(false),
+                        // Dropping the recording discards it.
+                        Heard::NoSpeech => self.go_idle(),
+                        Heard::Listening | Heard::SpeechStarted => {}
+                    }
+                }
+            }
             Event::Reply(reply) => {
                 if self.state().settings().kitchen_mode
                     && let Some(text) = self.kitchen.reply(&reply)
@@ -335,7 +351,13 @@ impl Session {
         {
             self.state().speaker.stop();
         }
-        let mode = self.state().settings().recording_mode;
+        let settings = self.state().settings();
+        // One press starts a kitchen dictation, and silence ends it.
+        let mode = if settings.kitchen_mode {
+            RecordingMode::Toggle
+        } else {
+            settings.recording_mode
+        };
         match decide(input, self.phase.activity(), mode, &mut self.hotkey_down) {
             Action::Nothing => {}
             Action::Start => self.start(),
@@ -350,14 +372,34 @@ impl Session {
             return self.flash("Talemodellen mangler", ERROR_MESSAGE);
         }
 
+        self.next_id += 1;
+        let id = self.next_id;
         let app = self.app.clone();
+        let controller = self.controller.clone();
+        // Kitchen mode stops by itself once you've finished speaking.
+        let vad = settings
+            .kitchen_mode
+            .then(|| Mutex::new((Vad::new(true), Instant::now())));
         let recording = Recording::start(&settings.input_device, move |level| {
             let _ = app.emit_to(pill::LABEL, "pill-level", level);
+            if let Some(vad) = &vad {
+                let mut vad = vad.lock_unpoisoned();
+                let (vad, last) = &mut *vad;
+                let ms = last.elapsed().as_millis() as u32;
+                *last = Instant::now();
+                let heard = vad.push(level, ms);
+                if matches!(heard, Heard::SpeechEnded | Heard::NoSpeech) {
+                    controller.send(Event::Heard {
+                        recording: id,
+                        heard,
+                    });
+                }
+            }
         });
         match recording {
             Ok(recording) => {
                 let started_at_ms = now_ms();
-                self.phase = Phase::Recording(recording);
+                self.phase = Phase::Recording(recording, id);
                 self.set_cancel_key(true);
                 self.show(PillState::Recording { started_at_ms });
                 self.broadcast(DictationState::Recording);
@@ -372,7 +414,7 @@ impl Session {
     }
 
     fn stop(&mut self, cancelled: bool) {
-        let Phase::Recording(recording) = mem::replace(&mut self.phase, Phase::Idle) else {
+        let Phase::Recording(recording, _) = mem::replace(&mut self.phase, Phase::Idle) else {
             return;
         };
         let captured = match recording.finish() {
@@ -612,7 +654,7 @@ impl Session {
         let settings = self.state().settings();
         pill::update(&self.app, state, settings.always_show_pill);
         // The pill takes clicks only while recording, so its controls work.
-        pill::set_interactive(&self.app, matches!(self.phase, Phase::Recording(_)));
+        pill::set_interactive(&self.app, matches!(self.phase, Phase::Recording(..)));
     }
 
     fn broadcast(&self, state: DictationState) {

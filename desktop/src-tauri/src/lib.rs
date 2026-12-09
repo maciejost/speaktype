@@ -15,6 +15,7 @@ mod settings;
 mod speech;
 mod text;
 mod tray;
+mod vad;
 
 use std::{
     path::PathBuf,
