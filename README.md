@@ -47,7 +47,7 @@ Si én av disse i stedet for en prompt:
 
 Med **Lytt etter «Claude»** trenger du ikke hurtigtasten: BM Speak lytter hele tiden i kjøkkenmodus og reagerer på det som starter med «Claude, …» («Claude, kjør testene», «Claude, stopp»). Bare «Claude» starter en diktering. Det du sier uten «Claude» først, blir ikke lagret. Lyttingen tar pause mens svaret leses opp.
 
-Svarene kommer fra en Claude Code-hook (`claude-sandbox/hooks/bm-speak.sh` i [maciejost/setup](https://github.com/maciejost/setup)), som legger dem i `~/.local/state/bm-speak/inbox/` mens kjøkkenmodus er på. Opplesingen bruker macOS sin innebygde stemme. Velg stemme og prøv den under Innstillinger, og last ned en bedre norsk stemme under Systeminnstillinger → Tilgjengelighet → Opplest innhold.
+Svarene kommer fra en Claude Code-hook (`claude-sandbox/hooks/bm-speak.sh` i [maciejost/setup](https://github.com/maciejost/setup)), som legger dem i `~/.local/state/bm-speak/inbox/` mens kjøkkenmodus er på. Opplesingen bruker macOS sin innebygde stemme. Velg stemme og prøv den under Innstillinger, og last ned en bedre norsk stemme i Systeminnstillinger (søk etter «Opplest innhold»).
 
 ## Tilganger
 

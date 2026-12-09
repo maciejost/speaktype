@@ -223,7 +223,7 @@ function KitchenSection() {
         icon={Volume2}
         tone="neutral"
         label="Stemme"
-        description="Last ned en bedre norsk stemme under Systeminnstillinger → Tilgjengelighet → Opplest innhold."
+        description="Last ned en bedre norsk stemme i Systeminnstillinger: søk etter «Opplest innhold»."
         stacked
       >
         <div className="flex w-full items-center gap-2">
