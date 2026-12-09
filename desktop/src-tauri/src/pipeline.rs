@@ -61,6 +61,17 @@ pub fn run(
     duration_secs: f64,
     on_warming: impl Fn(bool),
 ) -> Result<HistoryItem, Error> {
+    let text = transcribe(app, samples, on_warming)?;
+    Ok(save(app, text, duration_secs))
+}
+
+/// Transcribes 16 kHz mono audio with the selected model and cleans it up,
+/// without saving it. `on_warming` is as for [`run`].
+pub fn transcribe(
+    app: &AppHandle,
+    samples: &[f32],
+    on_warming: impl Fn(bool),
+) -> Result<String, Error> {
     let state = app.state::<AppState>();
     let settings = state.settings();
     if !state.model_path.is_file() {
@@ -84,7 +95,12 @@ pub fn run(
     if text.is_empty() {
         return Err(Error::NoSpeech);
     }
+    Ok(text)
+}
 
+/// Saves a transcript to history and returns the history item.
+pub fn save(app: &AppHandle, text: String, duration_secs: f64) -> HistoryItem {
+    let state = app.state::<AppState>();
     let added = state
         .history
         .lock_unpoisoned()
@@ -99,14 +115,14 @@ pub fn run(
             None
         }
     };
-    Ok(item.unwrap_or_else(|| HistoryItem {
+    item.unwrap_or_else(|| HistoryItem {
         id: String::new(),
         created_at: history::now_ms(),
         word_count: text.split_whitespace().count(),
         transcript: text,
         duration_secs,
         model: models::NAME.into(),
-    }))
+    })
 }
 
 /// If a warm-up holds the engine, the model is still loading, so report that while waiting.

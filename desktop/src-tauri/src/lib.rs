@@ -111,8 +111,11 @@ impl AppState {
 }
 
 /// Puts kitchen mode into effect: tells the Claude hook whether to pass
-/// replies on, and ticks the menu bar item.
+/// replies on, ticks the menu bar item, and stops reading when it's turned off.
 pub fn apply_kitchen_mode(app: &AppHandle, on: bool) {
+    if !on {
+        app.state::<AppState>().speaker.stop();
+    }
     match app.path().home_dir() {
         Ok(home) => {
             if let Err(e) = inbox::set_kitchen(&home, on) {
@@ -135,6 +138,8 @@ pub fn toggle_kitchen_mode(app: &AppHandle) {
         return tray::show_kitchen(app, !on);
     }
     apply_kitchen_mode(app, on);
+    // Starts or stops the wake word listener.
+    state.controller.send(Event::RefreshPill);
     let _ = app.emit("settings-changed", ());
 }
 

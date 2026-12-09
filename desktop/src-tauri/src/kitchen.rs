@@ -112,6 +112,33 @@ impl Kitchen {
     }
 }
 
+/// How Whisper tends to spell "Claude" at the start of a sentence.
+const WAKE_WORDS: &[&str] = &[
+    "claude", "claud", "clod", "clode", "cloud", "klod", "klode", "kloden", "klaud", "klo",
+];
+
+/// What was said after the wake word, if `transcript` starts with one, as in
+/// "Claude, kjør testene" or "Hei Claude." (empty then).
+pub fn after_wake_word(transcript: &str) -> Option<String> {
+    let mut rest = transcript.trim_start();
+    let mut seen_greeting = false;
+    loop {
+        let end = rest
+            .find(|c: char| !c.is_alphanumeric())
+            .unwrap_or(rest.len());
+        let word = rest[..end].to_lowercase();
+        if !seen_greeting && ["hei", "hey", "ok", "okei"].contains(&word.as_str()) {
+            seen_greeting = true;
+        } else if WAKE_WORDS.contains(&word.as_str()) {
+            let rest = rest[end..].trim_start_matches(|c: char| !c.is_alphanumeric());
+            return Some(rest.trim_end().to_string());
+        } else {
+            return None;
+        }
+        rest = rest[end..].trim_start_matches(|c: char| !c.is_alphanumeric());
+    }
+}
+
 /// Claude Code's "Claude needs your permission to use Bash" in Norwegian.
 fn permission_question(message: &str) -> String {
     let tool = Regex::new(r"(?i)permission to use (.+?)\.?$").expect("valid regex");
@@ -124,6 +151,26 @@ fn permission_question(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_what_follows_the_wake_word() {
+        assert_eq!(
+            after_wake_word("Claude, kjør testene."),
+            Some("kjør testene.".to_string())
+        );
+        assert_eq!(
+            after_wake_word("Hei Klod! Stopp."),
+            Some("Stopp.".to_string())
+        );
+        assert_eq!(after_wake_word("Claude."), Some(String::new()));
+        assert_eq!(
+            after_wake_word("Ok, cloud, gjenta"),
+            Some("gjenta".to_string())
+        );
+        assert_eq!(after_wake_word("Hva er klokka?"), None);
+        assert_eq!(after_wake_word("Jeg sa til Claude at"), None);
+        assert_eq!(after_wake_word(""), None);
+    }
 
     #[test]
     fn recognizes_commands_but_lets_prompts_through() {

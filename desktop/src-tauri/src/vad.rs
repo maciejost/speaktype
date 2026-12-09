@@ -91,7 +91,6 @@ impl Vad {
     }
 
     /// Starts over for the next utterance, keeping what it learned about the noise.
-    #[allow(dead_code, reason = "the wake word listener starts using it next")]
     pub fn next_utterance(&mut self) {
         self.elapsed_ms = 0;
         self.loud_ms = 0;

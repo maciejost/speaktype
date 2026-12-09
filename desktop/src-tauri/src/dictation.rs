@@ -92,11 +92,19 @@ pub enum Event {
     Delivered(Delivered),
     /// Claude Code replied, through the hook's inbox.
     Reply(Reply),
-    /// Kitchen mode heard the end of speech, or no speech, in a recording.
+    /// Kitchen mode heard the end of speech, or no speech, in a recording
+    /// or the wake word listener.
     Heard {
         recording: u64,
         heard: Heard,
     },
+    /// The wake word listener's utterance was transcribed.
+    Listened {
+        outcome: Outcome,
+        duration_secs: f64,
+    },
+    /// A reading aloud ended.
+    SpeechDone,
 }
 
 type Outcome = Result<String, pipeline::Error>;
@@ -224,13 +232,18 @@ impl Controller {
             owns_cancel_key: false,
             next_id: 0,
             kitchen: Kitchen::default(),
+            listening: None,
+            checking: false,
         };
         thread::Builder::new()
             .name("dictation".into())
             .spawn(move || {
                 for event in rx {
                     // A bug in one event shouldn't end dictation for the rest of the run.
-                    let handled = panic::catch_unwind(AssertUnwindSafe(|| session.handle(event)));
+                    let handled = panic::catch_unwind(AssertUnwindSafe(|| {
+                        session.handle(event);
+                        session.refresh_listening();
+                    }));
                     if handled.is_err() {
                         eprintln!("[dictation] event handler panicked");
                     }
@@ -298,6 +311,10 @@ struct Session {
     owns_cancel_key: bool,
     next_id: u64,
     kitchen: Kitchen,
+    /// The wake word listener's open microphone, and its id.
+    listening: Option<(Recording, u64)>,
+    /// The listener's last utterance is being transcribed.
+    checking: bool,
 }
 
 impl Session {
@@ -320,7 +337,11 @@ impl Session {
             }
             Event::Delivered(delivered) => self.delivered(delivered),
             Event::Heard { recording, heard } => {
-                if matches!(self.phase, Phase::Recording(_, id) if id == recording) {
+                if matches!(&self.listening, Some((_, id)) if *id == recording) {
+                    if heard == Heard::SpeechEnded {
+                        self.check_utterance();
+                    }
+                } else if matches!(self.phase, Phase::Recording(_, id) if id == recording) {
                     match heard {
                         Heard::SpeechEnded => self.stop(false),
                         // Dropping the recording discards it.
@@ -329,6 +350,11 @@ impl Session {
                     }
                 }
             }
+            Event::Listened {
+                outcome,
+                duration_secs,
+            } => self.listened(outcome, duration_secs),
+            Event::SpeechDone => {}
             Event::Reply(reply) => {
                 if self.state().settings().kitchen_mode
                     && let Some(text) = self.kitchen.reply(&reply)
@@ -367,6 +393,8 @@ impl Session {
     }
 
     fn start(&mut self) {
+        // The listener lets go of the microphone first.
+        self.listening = None;
         let settings = self.state().settings();
         if !self.state().model_path.is_file() {
             return self.flash("Talemodellen mangler", ERROR_MESSAGE);
@@ -567,9 +595,101 @@ impl Session {
         herdr::find_socket(&self.app.path().home_dir().ok()?)
     }
 
-    fn speak(&self, text: &str) {
+    fn speak(&mut self, text: &str) {
+        // The listener would hear the reading, so it pauses until it's done.
+        self.listening = None;
         let voice = self.state().settings().voice;
-        self.state().speaker.speak(text, &voice, || {});
+        let controller = self.controller.clone();
+        self.state()
+            .speaker
+            .speak(text, &voice, move || controller.send(Event::SpeechDone));
+    }
+
+    /// Keeps the wake word listener running while it's wanted: kitchen mode
+    /// with the wake word on, nothing being dictated, checked or read aloud.
+    fn refresh_listening(&mut self) {
+        let settings = self.state().settings();
+        let wanted = settings.kitchen_mode
+            && settings.wake_word
+            && matches!(self.phase, Phase::Idle | Phase::Message { .. })
+            && !self.checking
+            && !self.state().speaker.is_speaking();
+        if !wanted {
+            self.listening = None;
+            return;
+        }
+        if self.listening.is_some() {
+            return;
+        }
+        self.next_id += 1;
+        let id = self.next_id;
+        let controller = self.controller.clone();
+        let vad = Mutex::new((Vad::new(false), Instant::now()));
+        let recording = Recording::start(&settings.input_device, move |level| {
+            let mut vad = vad.lock_unpoisoned();
+            let (vad, last) = &mut *vad;
+            let ms = last.elapsed().as_millis() as u32;
+            *last = Instant::now();
+            if vad.push(level, ms) == Heard::SpeechEnded {
+                vad.next_utterance();
+                controller.send(Event::Heard {
+                    recording: id,
+                    heard: Heard::SpeechEnded,
+                });
+            }
+        });
+        match recording {
+            Ok(recording) => self.listening = Some((recording, id)),
+            Err(e) => eprintln!("[kitchen] couldn't listen: {e}"),
+        }
+    }
+
+    /// Transcribes what the listener heard, without saving it, to look for the wake word.
+    fn check_utterance(&mut self) {
+        let Some((recording, _)) = self.listening.take() else {
+            return;
+        };
+        let captured = match recording.finish() {
+            Ok(captured) => captured,
+            Err(e) => return eprintln!("[kitchen] {e}"),
+        };
+        self.checking = true;
+        let app = self.app.clone();
+        let controller = self.controller.clone();
+        let worker = thread::Builder::new()
+            .name("wake-word".into())
+            .spawn(move || {
+                let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
+                    pipeline::transcribe(&app, &captured.samples, |_| {})
+                }))
+                .unwrap_or_else(|_| Err(pipeline::Error::Transcribe("The engine crashed".into())));
+                controller.send(Event::Listened {
+                    outcome,
+                    duration_secs: captured.duration_secs,
+                });
+            });
+        if let Err(e) = worker {
+            eprintln!("[kitchen] {e}");
+            self.checking = false;
+        }
+    }
+
+    /// Acts on an utterance that starts with the wake word, and ignores the rest.
+    fn listened(&mut self, outcome: Outcome, duration_secs: f64) {
+        self.checking = false;
+        let Some(rest) = outcome.ok().as_deref().and_then(kitchen::after_wake_word) else {
+            return;
+        };
+        // A newer dictation has started; the user is already talking to it.
+        if !matches!(self.phase, Phase::Idle | Phase::Message { .. }) {
+            return;
+        }
+        if rest.is_empty() {
+            // Just "Claude": listen for the prompt like a press of the hotkey.
+            return self.start();
+        }
+        pipeline::save(&self.app, rest.clone(), duration_secs);
+        self.deliver(rest);
     }
 
     fn herdr_socket(&self) -> Option<PathBuf> {
