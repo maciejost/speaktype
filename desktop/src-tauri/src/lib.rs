@@ -10,6 +10,8 @@ mod pill;
 mod pipeline;
 mod platform;
 mod settings;
+#[allow(dead_code, reason = "kitchen mode starts using it in a later change")]
+mod speech;
 mod text;
 mod tray;
 
