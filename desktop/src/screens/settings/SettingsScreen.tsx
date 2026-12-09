@@ -1,5 +1,7 @@
 import {
+  ChefHat,
   Command,
+  Ear,
   Globe,
   Hand,
   Keyboard,
@@ -12,6 +14,7 @@ import {
   Shield,
   Sun,
   SquareTerminal,
+  Volume2,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -166,8 +169,75 @@ function GeneralTab() {
         </SettingRow>
       </Section>
 
+      <KitchenSection />
       <LanguageSection />
     </>
+  );
+}
+
+const AUTOMATIC_VOICE = "";
+
+function KitchenSection() {
+  const { settings } = useStore();
+  const save = useSave();
+  const [voices, setVoices] = useState<string[]>([]);
+  useEffect(() => {
+    api.listVoices().then(setVoices, () => setVoices([]));
+  }, []);
+  const options: SelectOption<string>[] = [
+    { value: AUTOMATIC_VOICE, label: "Automatisk", detail: "Beste norske stemme" },
+    ...voices.map((voice) => ({ value: voice, label: voice })),
+  ];
+
+  return (
+    <Section title="Kjøkkenmodus">
+      <SettingRow
+        icon={ChefHat}
+        tone="neutral"
+        label="Kjøkkenmodus"
+        description={
+          settings.kitchenMode
+            ? "Dikteringen sendes til Claude i herdr, og svaret leses opp. Si «stopp», «gjenta», «avbryt» eller «bytt til …»."
+            : "Snakk med Claude i herdr uten å se på skjermen. Kan også slås på fra menylinjen."
+        }
+      >
+        <Switch checked={settings.kitchenMode} onChange={(kitchenMode) => save({ kitchenMode })} />
+      </SettingRow>
+      <SettingRow
+        icon={Ear}
+        tone="neutral"
+        label="Lytt etter «Claude»"
+        description={
+          settings.wakeWord
+            ? "I kjøkkenmodus lytter BM Speak hele tiden og reagerer på alt som starter med «Claude, …»."
+            : "Uten hurtigtast: start det du sier med «Claude, …». Mikrofonen står på i kjøkkenmodus."
+        }
+      >
+        <Switch
+          checked={settings.wakeWord}
+          disabled={!settings.kitchenMode}
+          onChange={(wakeWord) => save({ wakeWord })}
+        />
+      </SettingRow>
+      <SettingRow
+        icon={Volume2}
+        tone="neutral"
+        label="Stemme"
+        description="Last ned en bedre norsk stemme under Systeminnstillinger → Tilgjengelighet → Opplest innhold."
+        stacked
+      >
+        <div className="flex w-full items-center gap-2">
+          <Select
+            value={settings.voice}
+            options={options}
+            onChange={(voice) => save({ voice })}
+            aria-label="Stemme"
+            className="min-w-0 flex-1"
+          />
+          <Button onClick={() => api.previewVoice(settings.voice)}>Prøv</Button>
+        </div>
+      </SettingRow>
+    </Section>
   );
 }
 

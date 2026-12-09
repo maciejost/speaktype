@@ -118,9 +118,23 @@ fn installed_voices() -> String {
         .unwrap_or_default()
 }
 
+/// The Norwegian voices that are installed, by `say -v` name.
+pub fn norwegian_voices() -> Vec<String> {
+    norwegian(&installed_voices())
+}
+
+fn norwegian(listing: &str) -> Vec<String> {
+    let line = Regex::new(r"^(.+?)\s+([a-z]{2,3}_[A-Z]{2})\s+#").expect("valid regex");
+    listing
+        .lines()
+        .filter_map(|l| line.captures(l))
+        .filter(|c| &c[2] == "nb_NO" || &c[2] == "no_NO")
+        .map(|c| c[1].trim().to_string())
+        .collect()
+}
+
 /// The best Norwegian voice in `say -v ?` output: premium, then enhanced, then any.
 fn best_voice(listing: &str) -> Option<String> {
-    let line = Regex::new(r"^(.+?)\s+([a-z]{2,3}_[A-Z]{2})\s+#").expect("valid regex");
     let rank = |name: &str| {
         let name = name.to_lowercase();
         if name.contains("premium") {
@@ -131,12 +145,7 @@ fn best_voice(listing: &str) -> Option<String> {
             2
         }
     };
-    listing
-        .lines()
-        .filter_map(|l| line.captures(l))
-        .filter(|c| &c[2] == "nb_NO" || &c[2] == "no_NO")
-        .map(|c| c[1].trim().to_string())
-        .min_by_key(|name| rank(name))
+    norwegian(listing).into_iter().min_by_key(|name| rank(name))
 }
 
 /// Turns a Markdown answer into something worth hearing: code blocks, tables,

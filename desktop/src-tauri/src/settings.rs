@@ -46,6 +46,12 @@ pub struct Settings {
     pub input_device: String,
     /// Type into herdr's focused pane when a terminal is in front, instead of pasting.
     pub send_to_herdr: bool,
+    /// Prompts are submitted to herdr, and Claude's replies are read aloud.
+    pub kitchen_mode: bool,
+    /// In kitchen mode, listen all the time for utterances that start with "Claude".
+    pub wake_word: bool,
+    /// The voice replies are read in, as `say -v` names it. Empty for the best Norwegian one.
+    pub voice: String,
     pub always_show_pill: bool,
     pub show_tray_icon: bool,
     pub dictionary: Vec<DictionaryEntry>,
@@ -62,6 +68,9 @@ impl Default for Settings {
             language: "auto".to_string(),
             input_device: String::new(),
             send_to_herdr: true,
+            kitchen_mode: false,
+            wake_word: false,
+            voice: String::new(),
             always_show_pill: false,
             show_tray_icon: true,
             dictionary: Vec::new(),
@@ -231,6 +240,9 @@ mod tests {
             "sendToHerdr",
             "alwaysShowPill",
             "showTrayIcon",
+            "kitchenMode",
+            "wakeWord",
+            "voice",
             "dictionary",
             "hasCompletedOnboarding",
         ] {

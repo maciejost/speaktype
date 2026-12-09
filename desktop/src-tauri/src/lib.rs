@@ -12,7 +12,10 @@ mod pill;
 mod pipeline;
 mod platform;
 mod settings;
-#[allow(dead_code, reason = "kitchen mode starts using it in a later change")]
+#[allow(
+    dead_code,
+    reason = "kitchen mode starts using all of it in a later change"
+)]
 mod speech;
 mod text;
 mod tray;
@@ -22,13 +25,14 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError, RwLock, TryLockError},
 };
 
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 use crate::{
     dictation::{Controller, Event},
     engine::Engine,
     history::History,
     settings::{Settings, SettingsStore},
+    speech::Speaker,
 };
 
 /// Locking that ignores poisoning. The data behind these locks stays usable
@@ -65,6 +69,8 @@ pub(crate) struct AppState {
     pub controller: Controller,
     /// Set when the saved hotkey couldn't be registered at launch.
     pub hotkey_error: Mutex<Option<String>>,
+    /// Reads replies aloud in kitchen mode.
+    pub speaker: Speaker,
 }
 
 impl AppState {
@@ -107,6 +113,34 @@ impl AppState {
     }
 }
 
+/// Puts kitchen mode into effect: tells the Claude hook whether to pass
+/// replies on, and ticks the menu bar item.
+pub fn apply_kitchen_mode(app: &AppHandle, on: bool) {
+    match app.path().home_dir() {
+        Ok(home) => {
+            if let Err(e) = inbox::set_kitchen(&home, on) {
+                eprintln!("[kitchen] couldn't update the marker file: {e}");
+            }
+        }
+        Err(e) => eprintln!("[kitchen] no home folder: {e}"),
+    }
+    tray::show_kitchen(app, on);
+}
+
+/// Turns kitchen mode on or off from the menu bar, and saves it.
+pub fn toggle_kitchen_mode(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut settings = state.settings();
+    settings.kitchen_mode = !settings.kitchen_mode;
+    let on = settings.kitchen_mode;
+    if let Err(e) = state.replace_settings(settings) {
+        eprintln!("[kitchen] couldn't save the setting: {e}");
+        return tray::show_kitchen(app, !on);
+    }
+    apply_kitchen_mode(app, on);
+    let _ = app.emit("settings-changed", ());
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         // Launching BM Speak again brings the running app forward instead of
@@ -134,6 +168,7 @@ pub fn run() {
                 history: Mutex::new(history),
                 controller: Controller::spawn(app.handle().clone())?,
                 hotkey_error: Mutex::new(None),
+                speaker: Speaker::default(),
             });
 
             if let Some(main) = app.get_webview_window("main") {
@@ -162,7 +197,9 @@ pub fn run() {
                     state.warm_up(&handle);
                 })?;
 
-            tray::build(app.handle(), show_tray_icon)?;
+            let kitchen_mode = app.state::<AppState>().settings().kitchen_mode;
+            tray::build(app.handle(), show_tray_icon, kitchen_mode)?;
+            apply_kitchen_mode(app.handle(), kitchen_mode);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -185,6 +222,8 @@ pub fn run() {
             commands::request_permission,
             commands::open_permission_settings,
             commands::open_main_window,
+            commands::list_voices,
+            commands::preview_voice,
         ])
         .build(tauri::generate_context!())
         .expect("error while building BM Speak");

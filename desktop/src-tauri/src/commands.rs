@@ -16,7 +16,7 @@ use crate::{
     history::HistoryItem,
     platform::{self, Permission, PermissionKind},
     settings::Settings,
-    tray,
+    speech, tray,
 };
 
 type CommandResult<T> = Result<T, String>;
@@ -81,6 +81,9 @@ pub async fn save_settings(
     if hotkey_changed || extra_changed {
         *state.hotkey_error.lock_unpoisoned() = None;
     }
+    if settings.kitchen_mode != previous.kitchen_mode {
+        crate::apply_kitchen_mode(&app, settings.kitchen_mode);
+    }
     if settings.show_tray_icon != previous.show_tray_icon
         && let Some(tray) = app.tray_by_id(tray::TRAY_ID)
     {
@@ -127,6 +130,23 @@ pub async fn clear_history(app: AppHandle, state: State<'_, AppState>) -> Comman
 #[tauri::command]
 pub async fn toggle_dictation(state: State<'_, AppState>) -> CommandResult<()> {
     state.controller.send(Event::Toggle);
+    Ok(())
+}
+
+// ---- Kitchen mode ----
+
+/// The Norwegian voices replies can be read in.
+#[tauri::command]
+pub async fn list_voices() -> CommandResult<Vec<String>> {
+    Ok(speech::norwegian_voices())
+}
+
+/// Reads a sample sentence in `voice`, or the best Norwegian one when empty.
+#[tauri::command]
+pub async fn preview_voice(state: State<'_, AppState>, voice: String) -> CommandResult<()> {
+    state
+        .speaker
+        .speak("Hei! Slik høres svarene fra Claude ut.", &voice, || {});
     Ok(())
 }
 

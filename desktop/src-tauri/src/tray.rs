@@ -2,9 +2,9 @@
 //! shows a short native menu.
 
 use tauri::{
-    AppHandle, Emitter, Manager,
+    AppHandle, Emitter, Manager, Wry,
     image::Image,
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
@@ -19,16 +19,30 @@ const ICON_IDLE: &[u8] = include_bytes!("../icons/tray/idle.png");
 const ICON_RECORDING: &[u8] = include_bytes!("../icons/tray/recording.png");
 const ICON_BUSY: &[u8] = include_bytes!("../icons/tray/busy.png");
 
-pub fn build(app: &AppHandle, visible: bool) -> tauri::Result<()> {
+/// The kitchen mode item, kept so its tick can follow the setting.
+struct KitchenItem(CheckMenuItem<Wry>);
+
+pub fn build(app: &AppHandle, visible: bool, kitchen_mode: bool) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Åpne BM Speak", true, None::<&str>)?;
     let dictate = MenuItem::with_id(app, "dictate", "Start diktering", true, None::<&str>)?;
+    let kitchen = CheckMenuItem::with_id(
+        app,
+        "kitchen",
+        "Kjøkkenmodus",
+        true,
+        kitchen_mode,
+        None::<&str>,
+    )?;
     let settings = MenuItem::with_id(app, "settings", "Innstillinger…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Avslutt BM Speak", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&dictate, &separator, &open, &settings, &separator, &quit],
+        &[
+            &dictate, &kitchen, &separator, &open, &settings, &separator, &quit,
+        ],
     )?;
+    app.manage(KitchenItem(kitchen));
 
     TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("BM Speak")
@@ -40,6 +54,7 @@ pub fn build(app: &AppHandle, visible: bool) -> tauri::Result<()> {
             "open" => open_main_window(app, None),
             "settings" => open_main_window(app, Some("settings")),
             "dictate" => app.state::<AppState>().controller.send(Event::Toggle),
+            "kitchen" => crate::toggle_kitchen_mode(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -70,6 +85,13 @@ pub fn show_state(app: &AppHandle, state: DictationState) {
     };
     if let Ok(icon) = Image::from_bytes(bytes) {
         let _ = tray.set_icon_with_as_template(Some(icon), true);
+    }
+}
+
+/// Ticks the kitchen mode item when it's on.
+pub fn show_kitchen(app: &AppHandle, on: bool) {
+    if let Some(item) = app.try_state::<KitchenItem>() {
+        let _ = item.0.set_checked(on);
     }
 }
 

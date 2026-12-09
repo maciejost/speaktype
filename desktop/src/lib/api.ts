@@ -23,6 +23,12 @@ export interface Settings {
   inputDevice: string;
   /** Type into herdr's focused pane when a terminal is in front. */
   sendToHerdr: boolean;
+  /** Prompts are submitted to herdr, and Claude's replies are read aloud. */
+  kitchenMode: boolean;
+  /** In kitchen mode, listen all the time for utterances that start with "Claude". */
+  wakeWord: boolean;
+  /** The voice replies are read in. Empty for the best Norwegian one. */
+  voice: string;
   alwaysShowPill: boolean;
   showTrayIcon: boolean;
   dictionary: DictionaryEntry[];
@@ -79,6 +85,9 @@ export const api = {
   requestPermission: (kind: PermissionKind) => invoke<void>("request_permission", { kind }),
   openPermissionSettings: (kind: PermissionKind) => invoke<void>("open_permission_settings", { kind }),
 
+
+  listVoices: () => invoke<string[]>("list_voices"),
+  previewVoice: (voice: string) => invoke<void>("preview_voice", { voice }),
 
   openMainWindow: (route?: string) => invoke<void>("open_main_window", { route }),
 };
