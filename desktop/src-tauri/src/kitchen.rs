@@ -25,6 +25,55 @@ pub struct Kitchen {
     pub last_spoken: Option<String>,
     /// A pane whose agent is waiting for a permission decision.
     pub permission: Option<String>,
+    /// The name asked for in "bytt til …", while herdr looks it up.
+    pub switching_to: Option<String>,
+}
+
+/// Something said instead of a prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Stop reading aloud.
+    Stop,
+    /// Read the last reply again.
+    Repeat,
+    /// Interrupt the agent, like pressing Escape.
+    Interrupt,
+    /// Answer a permission request: yes, no, or one of its numbered options.
+    Allow,
+    Deny,
+    Choose(u8),
+    /// Send the next prompts to the agent with this name.
+    SwitchTo(String),
+}
+
+/// The command `transcript` is, if it's one. Short answers like "ja" and
+/// "to" only count while a permission request is waiting; otherwise they're
+/// replies to Claude.
+pub fn command(transcript: &str, permission_waiting: bool) -> Option<Command> {
+    let normalized = transcript
+        .to_lowercase()
+        .replace(|c: char| !c.is_alphanumeric() && !c.is_whitespace(), " ");
+    let words: Vec<&str> = normalized.split_whitespace().collect();
+    let phrase = words.join(" ");
+
+    for prefix in ["bytt til ", "gå til ", "switch to "] {
+        if let Some(name) = phrase.strip_prefix(prefix) {
+            return Some(Command::SwitchTo(name.to_string()));
+        }
+    }
+    let command = match phrase.as_str() {
+        "stopp" | "stop" | "stille" | "ti stille" | "stopp opplesingen" => Command::Stop,
+        "gjenta" | "si det igjen" | "hva sa du" | "repeat" => Command::Repeat,
+        "avbryt" | "cancel" | "stopp claude" => Command::Interrupt,
+        _ if !permission_waiting => return None,
+        "ja" | "yes" | "ok" | "greit" | "godta" | "godkjenn" => Command::Allow,
+        "nei" | "no" | "avslå" => Command::Deny,
+        "en" | "én" | "ett" | "1" => Command::Choose(1),
+        "to" | "2" => Command::Choose(2),
+        "tre" | "3" => Command::Choose(3),
+        _ => return None,
+    };
+    Some(command)
 }
 
 impl Kitchen {
@@ -75,6 +124,22 @@ fn permission_question(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_commands_but_lets_prompts_through() {
+        assert_eq!(command("Stopp.", false), Some(Command::Stop));
+        assert_eq!(command("Si det igjen!", false), Some(Command::Repeat));
+        assert_eq!(command("avbryt", false), Some(Command::Interrupt));
+        assert_eq!(
+            command("Bytt til review, ny meny.", false),
+            Some(Command::SwitchTo("review ny meny".into()))
+        );
+        assert_eq!(command("Stopp å bruke mocks i testene", false), None);
+        assert_eq!(command("ja", false), None, "an answer to Claude's question");
+        assert_eq!(command("Ja.", true), Some(Command::Allow));
+        assert_eq!(command("nei", true), Some(Command::Deny));
+        assert_eq!(command("To.", true), Some(Command::Choose(2)));
+    }
 
     fn reply(pane: &str, kind: ReplyKind, text: &str) -> Reply {
         Reply {

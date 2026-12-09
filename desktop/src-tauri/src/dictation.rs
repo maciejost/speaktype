@@ -31,7 +31,7 @@ use crate::{
     herdr,
     history::now_ms,
     inbox::Reply,
-    kitchen::Kitchen,
+    kitchen::{self, Command, Kitchen},
     pill::{self, PillState},
     pipeline, platform,
     settings::RecordingMode,
@@ -48,6 +48,7 @@ const SENDING_TO_CLAUDE: &str = "Sender til Claude…";
 const SENT_TO_CLAUDE: &str = "Sendt til Claude";
 const NO_HERDR: &str = "Fant ikke herdr. Teksten er kopiert.";
 const NOT_SENT: &str = "Fikk ikke sendt til Claude. Teksten er kopiert.";
+const NOTHING_TO_REPEAT: &str = "Det er ingenting å gjenta.";
 
 /// How long status messages stay in the pill.
 const ERROR_MESSAGE: Duration = Duration::from_millis(2000);
@@ -466,8 +467,13 @@ impl Session {
         }
     }
 
-    /// Kitchen mode: submits `text` to the current agent, or herdr's focused pane.
+    /// Kitchen mode: runs `text` as a command, or submits it to the current
+    /// agent, or herdr's focused pane.
     fn submit(&mut self, text: String) {
+        let command = kitchen::command(&text, self.kitchen.permission.is_some());
+        if let Some(command) = command {
+            return self.run(command);
+        }
         let Some(socket) = self.any_herdr_socket() else {
             self.delivery.copy(text);
             self.flash(NO_HERDR, ERROR_MESSAGE);
@@ -476,6 +482,43 @@ impl Session {
         self.flash(SENDING_TO_CLAUDE, SENDING_MESSAGE);
         self.delivery
             .submit(text, socket, self.kitchen.current.clone());
+    }
+
+    fn run(&mut self, command: Command) {
+        self.go_idle();
+        self.state().speaker.stop();
+        let answers_permission =
+            matches!(command, Command::Allow | Command::Deny | Command::Choose(_));
+        let keys: &'static [&'static str] = match command {
+            Command::Stop => return,
+            Command::Repeat => {
+                let text = self.kitchen.last_spoken.clone();
+                return self.speak(text.as_deref().unwrap_or(NOTHING_TO_REPEAT));
+            }
+            Command::SwitchTo(name) => {
+                let Some(socket) = self.any_herdr_socket() else {
+                    return self.speak(NO_HERDR);
+                };
+                self.kitchen.switching_to = Some(name.clone());
+                return self.delivery.find_agent(socket, name);
+            }
+            Command::Interrupt => &["esc"],
+            Command::Allow => &["enter"],
+            Command::Deny => &["esc"],
+            Command::Choose(1) => &["1"],
+            Command::Choose(2) => &["2"],
+            Command::Choose(_) => &["3"],
+        };
+        let Some(socket) = self.any_herdr_socket() else {
+            return self.speak(NO_HERDR);
+        };
+        let permission = if answers_permission {
+            self.kitchen.permission.take()
+        } else {
+            None
+        };
+        let pane = permission.or_else(|| self.kitchen.current.clone());
+        self.delivery.press(socket, pane, keys);
     }
 
     fn any_herdr_socket(&self) -> Option<PathBuf> {
@@ -497,6 +540,16 @@ impl Session {
     fn delivered(&mut self, delivered: Delivered) {
         match &delivered {
             Delivered::Submitted { pane_id } => self.kitchen.submitted(pane_id.clone()),
+            Delivered::Found { pane_id } => {
+                let name = self.kitchen.switching_to.take().unwrap_or_default();
+                match pane_id {
+                    Some(pane_id) => {
+                        self.kitchen.submitted(pane_id.clone());
+                        self.speak(&format!("Byttet til {name}."));
+                    }
+                    None => self.speak(&format!("Fant ingen agent som heter {name}.")),
+                }
+            }
             Delivered::Failed { error } if self.state().settings().kitchen_mode => {
                 eprintln!("[kitchen] {error}");
                 self.speak(NOT_SENT);

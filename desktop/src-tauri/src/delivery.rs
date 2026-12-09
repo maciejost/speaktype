@@ -15,10 +15,6 @@ use arboard::Clipboard;
 
 use crate::herdr;
 
-#[allow(
-    dead_code,
-    reason = "voice commands start pressing keys and finding agents next"
-)]
 enum Job {
     Copy {
         text: String,
@@ -34,9 +30,10 @@ enum Job {
         socket: PathBuf,
         pane_id: Option<String>,
     },
+    /// Press keys in `pane_id`, or the focused pane.
     Press {
         socket: PathBuf,
-        pane_id: String,
+        pane_id: Option<String>,
         keys: &'static [&'static str],
     },
     FindAgent {
@@ -73,10 +70,6 @@ pub struct Delivery {
     tx: Sender<Job>,
 }
 
-#[allow(
-    dead_code,
-    reason = "voice commands start pressing keys and finding agents next"
-)]
 impl Delivery {
     /// `on_delivered` hears what became of each job. It runs on the delivery
     /// thread, and isn't called when the clipboard is unavailable.
@@ -134,10 +127,15 @@ impl Delivery {
                             socket,
                             pane_id,
                             keys,
-                        } => Some(match herdr::press(&socket, &pane_id, keys) {
-                            Ok(()) => Delivered::Pressed,
-                            Err(error) => Delivered::Failed { error },
-                        }),
+                        } => {
+                            let pressed = pane_id
+                                .map_or_else(|| herdr::focused_pane(&socket), Ok)
+                                .and_then(|pane_id| herdr::press(&socket, &pane_id, keys));
+                            Some(match pressed {
+                                Ok(()) => Delivered::Pressed,
+                                Err(error) => Delivered::Failed { error },
+                            })
+                        }
                         Job::FindAgent { socket, spoken } => Some(match herdr::agents(&socket) {
                             Ok(agents) => Delivered::Found {
                                 pane_id: herdr::find_agent(&agents, &spoken)
@@ -178,7 +176,8 @@ impl Delivery {
         });
     }
 
-    pub fn press(&self, socket: PathBuf, pane_id: String, keys: &'static [&'static str]) {
+    /// Queues `keys` to be pressed in `pane_id`, or the focused pane.
+    pub fn press(&self, socket: PathBuf, pane_id: Option<String>, keys: &'static [&'static str]) {
         let _ = self.tx.send(Job::Press {
             socket,
             pane_id,
