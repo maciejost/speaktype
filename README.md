@@ -24,11 +24,13 @@ Kjører du kodeagenter som Claude Code i [herdr](https://herdr.dev), skriver BM 
 
 Teksten sendes uten Enter, og linjeskift blir mellomrom, så du kan lese over før du sender. Svarer ikke herdr, kopieres teksten som ellers. BM Speak bruker herdrs lokale socket, `~/.config/herdr/herdr.sock`. For navngitte herdr-sesjoner skriver herdr-pluginen `local.bm-speak` socketen til `~/.local/state/bm-speak/herdr.json` når herdr starter.
 
+Menylinjemenyen og **Send til herdr** under Innstillinger viser om herdr svarer, og hvor mange agenter den har.
+
 Har du flere terminalvinduer, sendes teksten til herdrs fokuserte pane også når et vindu uten herdr er fremst. Slå av **Send til herdr** hvis det er i veien.
 
 ## Kjøkkenmodus
 
-Snakk med Claude Code i herdr uten å se på skjermen, for eksempel mens du vasker opp. Slå på **Kjøkkenmodus** fra menylinjen eller under Innstillinger. Da:
+Snakk med Claude Code i herdr uten å se på skjermen, for eksempel mens du vasker opp. Slå på **Kjøkkenmodus** fra menylinjen eller under Innstillinger. Mens den er på, har menylinjeikonet en prikk, og pillen nederst på skjermen viser en kokkelue med en grønn prikk når herdr svarer. Da:
 
 - sendes dikteringen med Enter til agenten du sist snakket med, eller panen som har fokus i herdr
 - holder ett trykk på hurtigtasten: opptaket stopper av seg selv når du tier (bakgrunnsstøy som rennende vann teller ikke som tale)

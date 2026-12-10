@@ -1,9 +1,9 @@
-import { ChevronsUpDown, Globe, Hand, Mic, Repeat, type LucideIcon } from "lucide-react";
+import { ChefHat, ChevronsUpDown, Globe, Hand, Mic, Repeat, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type PillState, type Settings } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/format";
-import { useNow } from "@/lib/hooks";
+import { useHerdrStatus, useNow } from "@/lib/hooks";
 import { useApplyTheme } from "@/lib/theme";
 import { useTauriEvent } from "@/lib/useTauriEvent";
 import { showLanguageMenu, showMicrophoneMenu, showModeMenu } from "@/lib/menus";
@@ -14,6 +14,7 @@ const WAVE_HEIGHT = 22;
 // Pill sizes per phase.
 const SIZES = {
   idle: { width: 58, height: 24 },
+  idleKitchen: { width: 64, height: 24 },
   warming: { width: 320, height: 44 },
   processing: { width: 220, height: 44 },
   recording: { width: 250, height: 44 },
@@ -24,6 +25,7 @@ export function Pill() {
   const [state, setState] = useState<PillState>({ phase: "idle" });
   const [settings, setSettings] = useState<Settings>();
   const [hovered, setHovered] = useState(false);
+  const herdr = useHerdrStatus();
   const [levels, setLevels] = useState<number[]>(() => new Array(WAVE_BARS).fill(0));
   const [deviceName, setDeviceName] = useState("Standard");
   const warmingSince = useRef(0);
@@ -51,7 +53,12 @@ export function Pill() {
   useTauriEvent<number>("pill-level", ({ payload }) => setLevels((l) => [...l.slice(1), payload]));
 
   const expanded = state.phase === "recording" && hovered;
-  const size = expanded ? SIZES.recordingExpanded : SIZES[state.phase];
+  const kitchen = settings?.kitchenMode ?? false;
+  const size = expanded
+    ? SIZES.recordingExpanded
+    : state.phase === "idle" && kitchen
+      ? SIZES.idleKitchen
+      : SIZES[state.phase];
   const active = state.phase !== "idle";
 
   return (
@@ -68,7 +75,7 @@ export function Pill() {
             : "bg-pill/85 shadow-elevated ring-1 ring-white/10 backdrop-blur-xl",
         )}
       >
-        {state.phase === "idle" && <IdleBars />}
+        {state.phase === "idle" && (kitchen ? <KitchenIdle connected={herdr?.connected} /> : <IdleBars />)}
         {state.phase === "warming" && <Warming seconds={Math.floor((now - warmingSince.current) / 1000)} />}
         {state.phase === "processing" && (
           <p key={state.message} className="w-full animate-fade-in truncate px-4 text-center type-small font-medium">
@@ -78,6 +85,7 @@ export function Pill() {
         {state.phase === "recording" && (
           <div className="flex w-full animate-fade-in items-center gap-2.5 px-3.5">
             <RecordingDot />
+            {kitchen && <ChefHat size={13} strokeWidth={2.25} className="shrink-0 text-white/60" />}
             <Waveform levels={levels} />
             <span className="shrink-0 type-caption font-medium text-white/60 tabular-nums">
               {formatClock((now - state.startedAtMs) / 1000)}
@@ -110,6 +118,16 @@ function IdleBars() {
       {[0.5, 0.85, 1, 0.85, 0.5].map((scale, i) => (
         <span key={i} className="w-[2.5px] rounded-full bg-white/85" style={{ height: 12 * scale }} />
       ))}
+    </div>
+  );
+}
+
+/** Kitchen mode is on, with a dot for whether herdr answers: green when it does. */
+function KitchenIdle({ connected }: { connected?: boolean }) {
+  return (
+    <div className="flex w-full animate-fade-in items-center justify-center gap-1.5">
+      <ChefHat size={13} strokeWidth={2.25} className="text-white/90" />
+      <span className={cn("size-1.5 rounded-full", connected ? "bg-success" : "bg-white/35")} />
     </div>
   );
 }

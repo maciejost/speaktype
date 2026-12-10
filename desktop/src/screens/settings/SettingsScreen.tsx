@@ -37,6 +37,7 @@ import {
 } from "@/components/ui";
 import { api, errorMessage, type InputDevice, type Settings } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { herdrLabel, useHerdrStatus } from "@/lib/hooks";
 import { LANGUAGES } from "@/lib/languages";
 import { useStore } from "@/lib/store";
 
@@ -153,7 +154,10 @@ function GeneralTab() {
               : "Teksten kopieres som ellers, også i herdr."
           }
         >
-          <Switch checked={settings.sendToHerdr} onChange={(sendToHerdr) => save({ sendToHerdr })} />
+          <div className="flex items-center gap-2.5">
+            <HerdrBadge />
+            <Switch checked={settings.sendToHerdr} onChange={(sendToHerdr) => save({ sendToHerdr })} />
+          </div>
         </SettingRow>
         <SettingRow
           icon={PanelBottom}
@@ -175,11 +179,19 @@ function GeneralTab() {
   );
 }
 
+/** Whether herdr answers right now. */
+function HerdrBadge() {
+  const status = useHerdrStatus();
+  if (!status) return null;
+  return <Badge tone={status.connected ? "success" : "neutral"}>{herdrLabel(status)}</Badge>;
+}
+
 const AUTOMATIC_VOICE = "";
 
 function KitchenSection() {
   const { settings } = useStore();
   const save = useSave();
+  const herdr = useHerdrStatus();
   const [voices, setVoices] = useState<string[]>([]);
   useEffect(() => {
     api.listVoices().then(setVoices, () => setVoices([]));
@@ -196,7 +208,9 @@ function KitchenSection() {
         tone="neutral"
         label="Kjøkkenmodus"
         description={
-          settings.kitchenMode
+          settings.kitchenMode && herdr && !herdr.connected
+            ? "På, men herdr svarer ikke. Start herdr, så sendes dikteringen til Claude."
+            : settings.kitchenMode
             ? "Dikteringen sendes til Claude i herdr, og svaret leses opp. Si «stopp», «gjenta», «avbryt» eller «bytt til …»."
             : "Snakk med Claude i herdr uten å se på skjermen. Kan også slås på fra menylinjen."
         }

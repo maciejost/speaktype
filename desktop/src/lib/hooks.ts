@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
+  type HerdrStatus,
   type HistoryItem,
   type Permission,
 } from "./api";
@@ -17,6 +18,22 @@ export function useHistory() {
   useTauriEvent("history-changed", () => refresh());
 
   return { items, refresh };
+}
+
+/** Whether herdr answers, kept fresh by the backend's checks. Undefined until known. */
+export function useHerdrStatus() {
+  const [status, setStatus] = useState<HerdrStatus>();
+  useEffect(() => {
+    api.getHerdrStatus().then(setStatus, () => {});
+  }, []);
+  useTauriEvent<HerdrStatus>("herdr-status", ({ payload }) => setStatus(payload));
+  return status;
+}
+
+/** "Tilkoblet · 2 agenter" or "Ikke tilkoblet". */
+export function herdrLabel(status: HerdrStatus) {
+  if (!status.connected) return "Ikke tilkoblet";
+  return `Tilkoblet · ${status.agents} ${status.agents === 1 ? "agent" : "agenter"}`;
 }
 
 /** Permission state, re-checked every second while mounted since users grant it in System Settings. */

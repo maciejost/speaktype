@@ -40,6 +40,13 @@ export interface Status {
   hotkeyError: string | null;
 }
 
+/** Whether herdr answers, checked every few seconds. */
+export interface HerdrStatus {
+  connected: boolean;
+  /** The agents herdr knows, when connected. */
+  agents: number;
+}
+
 export interface InputDevice {
   id: string;
   name: string;
@@ -70,6 +77,7 @@ export interface Permission {
 
 export const api = {
   getStatus: () => invoke<Status>("get_status"),
+  getHerdrStatus: () => invoke<HerdrStatus>("get_herdr_status"),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   listInputDevices: () => invoke<InputDevice[]>("list_input_devices"),

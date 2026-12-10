@@ -192,3 +192,23 @@ pub fn open_main_window(app: &AppHandle, route: Option<&str>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn badges_the_bottom_right_corner_and_leaves_the_rest() {
+        let icon = Image::from_bytes(ICON_IDLE).unwrap();
+        let badged = with_badge(&icon);
+        let (w, h) = (badged.width(), badged.height());
+        let alpha =
+            |image: &Image<'_>, x: u32, y: u32| image.rgba()[((y * w + x) * 4 + 3) as usize];
+
+        // 36px: a 6px dot at (29.5, 29.5), and a 3px gap around it.
+        assert_eq!(alpha(&badged, 30, 30), 255);
+        assert_eq!(alpha(&badged, 30, 21), 0, "the gap above the dot");
+        assert_eq!(alpha(&badged, 0, 0), alpha(&icon, 0, 0));
+        assert_eq!(alpha(&badged, w / 2, h / 2), alpha(&icon, w / 2, h / 2));
+    }
+}
