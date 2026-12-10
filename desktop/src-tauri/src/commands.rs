@@ -13,6 +13,7 @@ use crate::{
     AppState, LockExt,
     audio::{self, InputDevice},
     dictation::Event,
+    herdr,
     history::HistoryItem,
     platform::{self, Permission, PermissionKind},
     settings::Settings,
@@ -34,6 +35,12 @@ pub async fn get_status(app: AppHandle, state: State<'_, AppState>) -> CommandRe
         version: app.package_info().version.to_string(),
         hotkey_error: state.hotkey_error.lock_unpoisoned().clone(),
     })
+}
+
+/// Whether herdr answered at the last check. Changes arrive as `herdr-status`.
+#[tauri::command]
+pub async fn get_herdr_status(state: State<'_, AppState>) -> CommandResult<herdr::Status> {
+    Ok(*state.herdr.lock_unpoisoned())
 }
 
 // ---- Settings ----

@@ -10,16 +10,63 @@
 
 use std::{
     fs,
-    io::{BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Write},
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
+    thread,
     time::Duration,
 };
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
 /// herdr answers locally, so anything slower means it's stuck.
 const TIMEOUT: Duration = Duration::from_secs(1);
+
+/// How often the connection is checked for the status shown in the UI.
+const STATUS_POLL: Duration = Duration::from_secs(3);
+
+/// Whether herdr answers, for showing the connection in the UI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub connected: bool,
+    /// The agents herdr knows, when connected.
+    pub agents: usize,
+}
+
+/// Asks herdr, through the socket in `home`, how many agents it has.
+pub fn status(home: &Path) -> Status {
+    let Some(socket) = find_socket(home) else {
+        return Status::default();
+    };
+    match request(&socket, "agent.list", json!({})) {
+        Ok(answer) => Status {
+            connected: true,
+            agents: answer["agents"].as_array().map_or(0, Vec::len),
+        },
+        Err(_) => Status::default(),
+    }
+}
+
+/// Checks herdr's status on a background thread, and calls `on_change` with
+/// the first status and every change after it.
+pub fn watch_status(home: PathBuf, on_change: impl Fn(Status) + Send + 'static) -> io::Result<()> {
+    thread::Builder::new()
+        .name("herdr-status".into())
+        .spawn(move || {
+            let mut last = None;
+            loop {
+                let now = status(&home);
+                if last != Some(now) {
+                    on_change(now);
+                    last = Some(now);
+                }
+                thread::sleep(STATUS_POLL);
+            }
+        })
+        .map(drop)
+}
 
 /// The herdr socket to use, if one exists: the one the `local.bm-speak` herdr
 /// plugin recorded at startup (which covers named sessions), or herdr's default.
@@ -263,6 +310,35 @@ mod tests {
         let _ = fs::remove_file(&socket);
 
         assert_eq!(sent, Err("pane.current: no focused pane".to_string()));
+    }
+
+    #[test]
+    fn reports_whether_herdr_answers_and_its_agents() {
+        let home = std::env::temp_dir().join(format!("bm-speak-test-{}", uuid::Uuid::new_v4()));
+        assert_eq!(status(&home), Status::default(), "no socket");
+
+        let (socket, server) = fake_herdr(&[
+            r#"{"id":"a","result":{"agents":[{"pane_id":"w1:p1"},{"pane_id":"w2:p1"}]}}"#,
+        ]);
+        let record = home.join(".local/state/bm-speak/herdr.json");
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        fs::write(&record, json!({ "socket": socket }).to_string()).unwrap();
+        assert_eq!(
+            status(&home),
+            Status {
+                connected: true,
+                agents: 2
+            }
+        );
+        assert_eq!(server.join().unwrap()[0]["method"], "agent.list");
+
+        let _ = fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket).unwrap();
+        drop(listener);
+        assert_eq!(status(&home), Status::default(), "herdr has stopped");
+
+        let _ = fs::remove_file(&socket);
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

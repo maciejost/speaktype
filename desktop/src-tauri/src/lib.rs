@@ -68,6 +68,8 @@ pub(crate) struct AppState {
     pub hotkey_error: Mutex<Option<String>>,
     /// Reads replies aloud in kitchen mode.
     pub speaker: Speaker,
+    /// Whether herdr answered at the last check.
+    pub herdr: Mutex<herdr::Status>,
 }
 
 impl AppState {
@@ -171,6 +173,7 @@ pub fn run() {
                 controller: Controller::spawn(app.handle().clone())?,
                 hotkey_error: Mutex::new(None),
                 speaker: Speaker::default(),
+                herdr: Mutex::default(),
             });
 
             if let Some(main) = app.get_webview_window("main") {
@@ -202,6 +205,12 @@ pub fn run() {
             let kitchen_mode = app.state::<AppState>().settings().kitchen_mode;
             tray::build(app.handle(), show_tray_icon, kitchen_mode)?;
             apply_kitchen_mode(app.handle(), kitchen_mode);
+            let handle = app.handle().clone();
+            herdr::watch_status(app.path().home_dir()?, move |status| {
+                *handle.state::<AppState>().herdr.lock_unpoisoned() = status;
+                tray::show_herdr(&handle, status);
+                let _ = handle.emit("herdr-status", status);
+            })?;
             let controller = app.state::<AppState>().controller.clone();
             inbox::watch(&app.path().home_dir()?, move |reply| {
                 controller.send(Event::Reply(reply));
@@ -217,6 +226,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
+            commands::get_herdr_status,
             commands::get_settings,
             commands::save_settings,
             commands::list_input_devices,

@@ -791,7 +791,9 @@ impl Session {
 
     fn show(&self, state: PillState) {
         let settings = self.state().settings();
-        pill::update(&self.app, state, settings.always_show_pill);
+        // Kitchen mode keeps the pill up, so it's plain to see that it's on.
+        let always_show = settings.always_show_pill || settings.kitchen_mode;
+        pill::update(&self.app, state, always_show);
         // The pill takes clicks only while recording, so its controls work.
         pill::set_interactive(&self.app, matches!(self.phase, Phase::Recording(..)));
     }
