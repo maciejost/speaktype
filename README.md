@@ -30,12 +30,13 @@ Har du flere terminalvinduer, sendes teksten til herdrs fokuserte pane også nå
 
 ## Kjøkkenmodus
 
-Snakk med Claude Code i herdr uten å se på skjermen, for eksempel mens du vasker opp. Slå på **Kjøkkenmodus** fra menylinjen eller under Innstillinger. Mens den er på, har menylinjeikonet en prikk, og pillen nederst på skjermen viser en kokkelue med en grønn prikk når herdr svarer. Da:
+Snakk med Claude Code i herdr uten å se på skjermen, for eksempel mens du vasker opp. Slå på **Kjøkkenmodus** fra menylinjen eller under Innstillinger. Da:
 
 - sendes dikteringen med Enter til agenten du sist snakket med, eller panen som har fokus i herdr
 - holder ett trykk på hurtigtasten: opptaket stopper av seg selv når du tier (bakgrunnsstøy som rennende vann teller ikke som tale)
 - leses svaret opp når Claude er ferdig, uten kode, tabeller og lenker, og lange svar stopper etter et halvt minutt («Resten står i panen.»). Spør Claude om tillatelse, sier BM Speak det.
 - stopper et trykk på hurtigtasten opplesingen og starter neste diktering
+- har menylinjeikonet en prikk, og pillen nederst på skjermen viser en kokkelue, med en grønn prikk når herdr svarer
 
 Si én av disse i stedet for en prompt:
 
